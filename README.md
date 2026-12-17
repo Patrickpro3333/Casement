@@ -49,13 +49,23 @@ Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
 
 ## Status
 
-This is a personal setup published as-is. **There is no one-step installer yet.**
+This is a personal setup published as-is. Read a script before running it.
 
-- `bin/` and the startup entries go to `~/.local/bin` and `~/.config/autostart`.
-- The other folders go to `~/.local/share/xfce-win11/`.
-- The parts that change the system have their own `install.sh`, run with `sudo`, and most take `undo`.
+**Your own files: `bash link.sh`.** This links every per-user file to this folder:
+- `bin/` goes to `~/.local/bin`, the start-up entries to `~/.config/autostart`, the taskbar style to
+  `~/.config/gtk-3.0`, and the other folders to `~/.local/share/xfce-win11/`.
+- The desktop then runs straight from this folder, so whatever you edit here is live at once and shows up in git.
+- An existing file that differs is kept as `<name>.before-link`.
+- `bash link.sh --check` shows what it would do without changing anything.
 
-Read a script before running it.
+The desktop runs whichever git branch is checked out, so switching branches switches your desktop too.
+
+**System parts**, run with `sudo` and most take `undo`:
+- `smooth-boot/install.sh`, `boot-splash/install.sh`, `ram/install.sh`, `power-mode/install.sh`,
+  `phone-sudo/setup.sh`, and `bin/win11-login.sh install` for the sign-in screen.
+- They *copy* from this folder into `/usr`, `/etc` and `/usr/local`. Root never runs code from your home
+  folder, because a root program read from a folder you can write to would let any program of yours become root.
+- Run them again after you change those parts.
 
 ## Needs
 
