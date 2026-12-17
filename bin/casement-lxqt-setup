@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Casement inside LXQt (e.g. Lubuntu): LXQt keeps its session, apps and desktop; Casement brings its own taskbar
+(xfce4-panel instead of lxqt-panel), window manager (xfwm4), shortcuts and look. Writes only files, so it can run
+before you sign in; the change shows from the next sign-in to LXQt. casement-setup does the XFCE-side settings.
+  casement-lxqt-setup           apply (the first time, everything it changes is backed up)
+  casement-lxqt-setup --undo    put the backed-up files back
+Backups: ~/.config/casement-lxqt-backup.tar.gz."""
+import configparser, os, shutil, subprocess, sys, tarfile
+
+HOME = os.path.expanduser("~")
+CFG = os.path.join(HOME, ".config")
+BIN = os.path.join(HOME, ".local/bin")
+WALL = os.path.join(HOME, ".local/share/xfce-win11/lightdm-theme/win11/bg.png")
+BACKUP = os.path.join(CFG, "casement-lxqt-backup.tar.gz")
+FILES = ["lxqt/session.conf", "lxqt/lxqt.conf", "lxqt/globalkeyshortcuts.conf", "pcmanfm-qt/lxqt/settings.conf",
+         "gtk-3.0/settings.ini", "autostart/lxqt-panel.desktop"]   # everything this changes, relative to ~/.config
+MADE = ["autostart/casement-taskbar.desktop"]                      # created here, removed by --undo
+ACCENT = "#4cc2ff"   # Windows 11 dark-mode accent
+
+# Casement's shortcuts, in LXQt's naming (modifiers in its order: Shift, Control, Alt, Meta = the Windows key)
+SHORTCUTS = [("Super_L", "--start"), ("Meta+S", "--start"), ("Alt+F1", "--start"), ("Alt+Tab", "--alttab"),
+             ("Shift+Alt+Tab", "--alttab --reverse"), ("Meta+Tab", "--taskview"), ("Meta+A", "--toggle"),
+             ("Meta+V", "--clipboard"), ("Meta+X", "--quicklink"), ("Meta+Left", "--snap left"),
+             ("Meta+Right", "--snap right"), ("Meta+Up", "--snap up"), ("Meta+Down", "--snap down"),
+             ("Meta+M", "--minimize-all"), ("Shift+Meta+M", "--restore-all"), ("Meta+Home", "--minimize-others"),
+             ("Control+Meta+D", "--new-desktop"), ("Control+Meta+F4", "--close-desktop"), ("Shift+Meta+S", "--snip"),
+             ("Print", "--snip"), ("Meta+Print", "--screenshot"), ("Control+Alt+Delete", "--logout"),
+             ("XF86AudioRaiseVolume", "--volume up"), ("XF86AudioLowerVolume", "--volume down"),
+             ("XF86AudioMute", "--volume mute"), ("XF86AudioMicMute", "--mic-mute")]
+
+
+def ini(path):
+    c = configparser.RawConfigParser(strict=False, interpolation=None)
+    c.optionxform = str   # keys keep their case, as Qt writes them
+    c.read(path)
+    return c
+
+
+def save(c, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        c.write(f, space_around_delimiters=False)
+    os.replace(path + ".tmp", path)
+
+
+def put(c, section, **values):
+    if not c.has_section(section):
+        c.add_section(section)
+    for k, v in values.items():
+        c.set(section, k, v)
+
+
+def system_file(*names):   # LXQt's defaults; Ubuntu keeps some in a folder of the same name
+    for d in ("/usr/share", "/etc/xdg"):
+        for n in names:
+            p = os.path.join(d, n)
+            if os.path.isdir(p):
+                p = os.path.join(p, os.path.basename(n))
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+def undo():
+    if not os.path.exists(BACKUP):
+        print("No Casement LXQt backup: nothing to put back.")
+        return
+    for rel in FILES + MADE:   # files that didn't exist before have no copy in the backup: remove them
+        p = os.path.join(CFG, rel)
+        if os.path.exists(p):
+            os.remove(p)
+    with tarfile.open(BACKUP) as t:
+        try:
+            t.extractall(CFG, filter="data")
+        except TypeError:   # Python before 3.11.4: no filter (the archive is our own)
+            t.extractall(CFG)
+    os.remove(BACKUP)
+    print("LXQt settings from before Casement are back (from the next sign-in).")
+
+
+def apply():
+    if not os.path.exists(BACKUP):
+        with tarfile.open(BACKUP, "w:gz") as t:
+            for rel in FILES:
+                if os.path.exists(os.path.join(CFG, rel)):
+                    t.add(os.path.join(CFG, rel), rel)
+
+    # window manager and cursor
+    p = os.path.join(CFG, "lxqt/session.conf")
+    c = ini(p)
+    if not c.sections():
+        c.read(system_file("lxqt/session.conf") or [])
+    put(c, "General", window_manager="xfwm4")
+    put(c, "Mouse", cursor_theme="We10XOS-cursors", cursor_size="30")
+    save(c, p)
+
+    # LXQt's own apps: Win11 icons, Selawik, and a dark palette with the Windows accent
+    p = os.path.join(CFG, "lxqt/lxqt.conf")
+    c = ini(p)
+    put(c, "General", icon_theme="Win11-dark")
+    put(c, "Qt", style="Fusion", font='"Selawik,10,-1,5,50,0,0,0,0,0"')
+    put(c, "Palette", window_color="#202020", base_color="#2b2b2b", text_color="#ffffff", window_text_color="#ffffff",
+        highlight_color=ACCENT, highlighted_text_color="#000000", link_color=ACCENT, link_visited_color="#c5a3ff")
+    save(c, p)
+
+    # GTK apps (no XFCE settings service runs inside LXQt)
+    p = os.path.join(CFG, "gtk-3.0/settings.ini")
+    c = ini(p)
+    put(c, "Settings", **{"gtk-theme-name": "Fluent-round-Dark", "gtk-icon-theme-name": "Win11-dark",
+                          "gtk-font-name": "Selawik 10", "gtk-cursor-theme-name": "We10XOS-cursors",
+                          "gtk-cursor-theme-size": "30", "gtk-application-prefer-dark-theme": "1",
+                          "gtk-decoration-layout": "icon,menu:minimize,maximize,close"})
+    save(c, p)
+
+    # wallpaper on LXQt's desktop
+    p = os.path.join(CFG, "pcmanfm-qt/lxqt/settings.conf")
+    c = ini(p)
+    if not c.sections():
+        c.read(system_file("pcmanfm-qt/lxqt/settings.conf") or [])
+    put(c, "Desktop", Wallpaper=WALL, WallpaperMode="zoom")
+    save(c, p)
+
+    # shortcuts: LXQt's list (from its defaults the first time), its entries on Casement's keys turned off, Casement's added
+    p = os.path.join(CFG, "lxqt/globalkeyshortcuts.conf")
+    c = ini(p)
+    if not c.sections():
+        c.read(system_file("lxqt/globalkeyshortcuts.conf") or [])
+    keys = {k for k, _ in SHORTCUTS}
+    for s in c.sections():
+        if s.rsplit(".", 1)[0].replace("%2B", "+") in keys and not c.get(s, "Exec", fallback="").startswith(BIN):
+            c.set(s, "Enabled", "false")
+    for s in [s for s in c.sections() if c.get(s, "Exec", fallback="").startswith(BIN)]:
+        c.remove_section(s)   # ours from an earlier run
+    n = 1 + max([int(s.rsplit(".", 1)[1]) for s in c.sections() if s.rsplit(".", 1)[-1].isdigit()] or [0])
+    for i, (key, args) in enumerate(SHORTCUTS):
+        put(c, f"{key.replace('+', '%2B')}.{n + i}", Comment=f"Casement {args}", Enabled="true",
+            Exec=", ".join([os.path.join(BIN, "win11")] + args.split()))
+    save(c, p)
+
+    # taskbar: LXQt's panel off, Casement's on (inside LXQt only)
+    panel = "/etc/xdg/autostart/lxqt-panel.desktop"
+    dst = os.path.join(CFG, "autostart/lxqt-panel.desktop")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    text = open(panel).read() if os.path.exists(panel) else "[Desktop Entry]\nType=Application\nName=LXQt Panel\nExec=lxqt-panel\n"
+    with open(dst, "w") as f:
+        f.write(text.rstrip("\n").replace("\nHidden=true", "") + "\nHidden=true\n")
+    with open(os.path.join(CFG, "autostart/casement-taskbar.desktop"), "w") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=Casement taskbar\nExec=xfce4-panel\nOnlyShowIn=LXQt;\n")
+    print("LXQt set up for Casement: sign out and back in to LXQt.")
+
+
+if __name__ == "__main__":
+    undo() if sys.argv[1:] == ["--undo"] else apply()

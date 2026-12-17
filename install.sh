@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# Casement installer: Linux that looks and works like Windows 11, as an XFCE desktop.
+#
+#   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+#
+# Works on Arch-based systems (Arch, CachyOS, EndeavourOS, Manjaro), Ubuntu and its flavours (Lubuntu,
+# Xubuntu, ...), Debian, and Fedora. Run it as yourself, not as root: it asks for your password when it needs it.
+# Your current desktop (GNOME, KDE, ...) stays as it is; "Casement" becomes a choice on the sign-in screen.
+# Inside LXQt (Lubuntu) it goes into LXQt itself: LXQt's session and apps stay, with Casement's taskbar, window
+# style, shortcuts and look.
+# On an XFCE desktop it restyles XFCE; your XFCE settings from before are kept and come back with --uninstall.
+# Run the same command again to update. Options (with "| bash -s -- OPTIONS"):
+#   --yes         no questions: taskbar extras where possible, nothing that changes the sign-in screen
+#   --dry-run     show what it would do, change nothing
+#   --uninstall   remove Casement from your account and the system (installed packages and themes stay)
+#   --lxqt        set it up inside LXQt (automatic when you run this from an LXQt desktop, like Lubuntu's)
+set -euo pipefail
+
+REPO=https://github.com/Patrickpro3333/Casement
+DEST=$HOME/.local/share/casement
+DOCKLIKE_URL=https://archive.xfce.org/src/panel-plugins/xfce4-docklike-plugin/0.5/xfce4-docklike-plugin-0.5.1.tar.xz
+DOCKLIKE_SHA=9d7b355c2be37fb0a73b77b4ed75f092d23c012a67b102c9f847c55ddc3095df
+SELAWIK_URL=https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip
+
+YES=0 DRY=0 UNINSTALL=0 LXQT=0
+[[ ${XDG_CURRENT_DESKTOP:-} == *LXQt* ]] && LXQT=1
+for a in "$@"; do
+    case $a in
+        --yes) YES=1 ;; --dry-run) DRY=1 ;; --uninstall) UNINSTALL=1 ;; --lxqt) LXQT=1 ;;
+        *) echo "unknown option: $a (see the top of this script)" >&2; exit 2 ;;
+    esac
+done
+
+bold=$(tput bold 2>/dev/null || true) off=$(tput sgr0 2>/dev/null || true)
+step() { echo; echo "${bold}== $*${off}"; }
+note() { echo "   $*"; }
+die() { echo "${bold}Stopped:${off} $*" >&2; exit 1; }
+run() { if [[ $DRY == 1 ]]; then echo "   would run: $*"; else "$@"; fi; }
+sudo_() { run sudo "$@"; }
+ask() {   # question, default (y/n): the answer as an exit status; --yes takes the default
+    local reply
+    [[ $YES == 1 || $DRY == 1 ]] && { [[ $2 == y ]]; return; }
+    read -r -p "   $1 [$([[ $2 == y ]] && echo Y/n || echo y/N)] " reply < /dev/tty || reply=
+    [[ ${reply:-$2} =~ ^[Yy] ]]
+}
+
+[[ $EUID -ne 0 ]] || die "run this as yourself, not as root (it asks for your password when needed)."
+. /etc/os-release
+case " ${ID:-} ${ID_LIKE:-} " in
+    *" arch "*|*" archlinux "*) FAM=arch ;;
+    *" debian "*|*" ubuntu "*)  FAM=debian ;;
+    *" fedora "*|*" rhel "*)    FAM=fedora ;;
+    *) die "${PRETTY_NAME:-this system} isn't supported yet: Casement works on Arch-based systems, Ubuntu/Debian and Fedora." ;;
+esac
+
+# ---------- packages ----------
+case $FAM in
+arch)
+    CORE="xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfconf thunar xfce4-terminal xfce4-notifyd
+          xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
+          python-gobject python-cairo python-xlib libwnck3 at-spi2-core libdbusmenu-gtk3 libpulse upower xdg-utils
+          xorg-server xorg-xrandr git curl sassc"
+    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
+    BUILD="base-devel meson ninja libxfce4windowing"
+    install_pkgs() { sudo_ pacman -S --needed --noconfirm "$@"; }
+    ;;
+debian)
+    CORE="xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf thunar xfce4-terminal xfce4-notifyd
+          xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
+          python3-gi python3-gi-cairo python3-cairo python3-xlib gir1.2-wnck-3.0 gir1.2-atspi-2.0
+          gir1.2-dbusmenu-gtk3-0.4 pulseaudio-utils upower xdg-utils x11-xserver-utils xserver-xorg libglib2.0-bin
+          procps git curl sassc"
+    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk2-engines-murrine"
+    BUILD="build-essential patch meson ninja-build pkg-config libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev
+           libxfce4util-dev libxfce4windowing-0-dev libx11-dev libxi-dev gettext"
+    install_pkgs() { sudo_ env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"; }
+    ;;
+fedora)
+    CORE="xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfconf Thunar xfce4-terminal xfce4-notifyd
+          xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
+          python3-gobject python3-cairo python3-xlib libwnck3 at-spi2-core libdbusmenu-gtk3 pulseaudio-utils upower
+          xdg-utils xrandr xorg-x11-server-Xorg procps-ng git curl sassc"
+    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-murrine-engine"
+    BUILD="gcc-c++ patch meson ninja-build pkgconf-pkg-config gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
+           libxfce4windowing-devel libX11-devel libXi-devel gettext"
+    install_pkgs() { sudo_ dnf install -y "$@"; }
+    ;;
+esac
+
+plugin_dir() { echo "$(pkg-config --variable=libdir libxfce4panel-2.0 2>/dev/null || echo /usr/lib)/xfce4/panel/plugins"; }
+
+# ---------- uninstall ----------
+if [[ $UNINSTALL == 1 ]]; then
+    SRC=$DEST; [[ -f $(dirname "$(readlink -f "${BASH_SOURCE[0]:-x}")")/link.sh ]] && SRC=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+    if [[ -f $HOME/.config/casement-lxqt-backup.tar.gz ]]; then
+        step "Putting your LXQt settings from before Casement back"
+        run python3 "$SRC/bin/casement-lxqt-setup" --undo
+    fi
+    step "Removing Casement's files from your account"
+    while IFS= read -r -d '' l; do
+        [[ $(readlink -f "$l") == "$SRC"/* ]] || continue
+        run rm "$l"; [[ -e $l.before-link ]] && run mv "$l.before-link" "$l"
+    done < <(find "$HOME/.local/bin" "$HOME/.local/share/xfce-win11" "$HOME/.local/share/icons" "$HOME/.config/autostart" \
+                  "$HOME/.config/gtk-3.0" "$HOME/.config/systemd/user" "$HOME/Pictures/Wallpapers" -maxdepth 4 -type l -print0 2>/dev/null)
+    run rm -f "$HOME/.config/autostart/casement-first-run.desktop"
+    if [[ -f $HOME/.config/xfce4-before-casement.tar.gz ]]; then
+        step "Putting your XFCE settings from before Casement back"
+        run mv "$HOME/.config/xfce4" "$HOME/.config/xfce4.casement-$(date +%Y%m%d-%H%M%S)"
+        run tar -xzf "$HOME/.config/xfce4-before-casement.tar.gz" -C "$HOME/.config"
+        run rm "$HOME/.config/xfce4-before-casement.tar.gz"
+    fi
+    step "Removing the system parts (asks for your password)"
+    sudo_ rm -f /usr/share/xsessions/casement.desktop /usr/local/bin/casement-session
+    pd=$(plugin_dir)
+    [[ -f $pd/libdocklike.so.before-casement ]] && sudo_ mv "$pd/libdocklike.so.before-casement" "$pd/libdocklike.so"
+    if [[ -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf ]]; then
+        sudo_ rm -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf /usr/local/lib/win11/greeter-setup /usr/local/bin/session-cover
+        [[ -x $SRC/bin/win11-login.sh ]] && sudo_ "$SRC/bin/win11-login.sh" disable || true
+    fi
+    note "Casement is removed. Installed packages, themes, icons and fonts stay; remove them with your package manager"
+    note "and from ~/.themes, ~/.local/share/icons, ~/.local/share/fonts if you like. The folder $DEST stays too."
+    exit 0
+fi
+
+echo "${bold}Casement${off}: Windows 11 look and feel $([[ $LXQT == 1 ]] && echo "inside LXQt" || echo "for XFCE"), on ${PRETTY_NAME:-this system}."
+[[ $DRY == 1 ]] && echo "(dry run: nothing is changed)"
+
+# questions first, so the rest runs on its own
+EXTRAS=0 SIGNIN=0
+step "Choices"
+if ask "Build the taskbar extras (live window previews, End Task, pin from Start)? Needs build tools (~200 MB)." y; then EXTRAS=1; fi
+GREETER_OK=0
+if [[ $FAM == arch ]] && pacman -Si lightdm-webkit2-greeter >/dev/null 2>&1; then GREETER_OK=1; fi
+if [[ $GREETER_OK == 1 ]]; then
+    if ask "Also the Windows-style sign-in screen? It REPLACES your current login screen (switches it to LightDM)." n; then SIGNIN=1; fi
+else
+    note "The Windows-style sign-in screen isn't available on ${PRETTY_NAME:-this system}; your login screen stays as it is."
+fi
+[[ $DRY == 1 ]] || sudo -v || die "this needs your password for installing packages."
+
+step "Installing XFCE and what Casement needs"
+[[ $FAM == debian ]] && sudo_ apt-get update -qq
+# shellcheck disable=SC2086
+install_pkgs $CORE || die "some packages couldn't be installed (see above)."
+for p in $EXTRA; do
+    if [[ $DRY == 1 ]]; then note "would install $p if available"
+    elif install_pkgs "$p" >/dev/null 2>&1; then note "installed $p"; else note "skipped $p (not available here)"; fi
+done
+
+step "Getting Casement"
+SELF=$(dirname "$(readlink -f "${BASH_SOURCE[0]:-x}")" 2>/dev/null || true)
+if [[ -f $SELF/link.sh && -d $SELF/.git ]]; then
+    SRC=$SELF; note "using this folder: $SRC"
+elif [[ -d $DEST/.git ]]; then
+    SRC=$DEST; run git -C "$DEST" pull --ff-only
+else
+    SRC=$DEST; run git clone --depth 1 "$REPO" "$DEST"
+fi
+
+TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
+step "Theme, icons, cursors and font (from their authors)"
+if [[ -d $HOME/.themes/Fluent-round-Dark ]]; then note "Fluent theme: already there"
+else run git clone -q --depth 1 https://github.com/vinceliuice/Fluent-gtk-theme "$TMP/fluent" &&
+     run bash -c "cd '$TMP/fluent' && ./install.sh -c dark --tweaks round -d '$HOME/.themes' >/dev/null"; fi
+if [[ -d $HOME/.local/share/icons/Win11-dark ]]; then note "Win11 icons: already there"
+else run git clone -q --depth 1 https://github.com/yeyushengfan258/Win11-icon-theme "$TMP/icons" &&
+     run bash -c "cd '$TMP/icons' && ./install.sh -d '$HOME/.local/share/icons' >/dev/null"; fi
+if [[ -d $HOME/.local/share/icons/We10XOS-cursors || -d $HOME/.icons/We10XOS-cursors || -d /usr/share/icons/We10XOS-cursors ]]; then
+     note "We10XOS cursors: already there"
+else run git clone -q --depth 1 https://github.com/yeyushengfan258/We10XOS-cursors "$TMP/cursors" &&
+     run bash -c "cd '$TMP/cursors' && ./install.sh >/dev/null"; fi
+if compgen -G "$HOME/.local/share/fonts/Selawik/*.ttf" >/dev/null; then note "Selawik font: already there"
+else run curl -fsSL -o "$TMP/selawik.zip" "$SELAWIK_URL" &&
+     run python3 -c "
+import os, sys, zipfile
+dst = os.path.expanduser('~/.local/share/fonts/Selawik'); os.makedirs(dst, exist_ok=True)
+with zipfile.ZipFile(sys.argv[1]) as z:
+    for n in z.namelist():
+        if n.lower().endswith('.ttf'):
+            open(os.path.join(dst, os.path.basename(n)), 'wb').write(z.read(n))" "$TMP/selawik.zip" &&
+     run fc-cache -f "$HOME/.local/share/fonts"; fi
+
+build_docklike() {   # the patched Docklike plugin; on any failure the system's own Docklike stays
+    local d=$TMP/xfce4-docklike-plugin-0.5.1 pd ver
+    case $FAM in   # from the package manager: "xfce4-panel --version" needs a screen (not there over SSH)
+        arch)   ver=$(pacman -Q xfce4-panel 2>/dev/null | awk '{print $2}') ;;
+        debian) ver=$(dpkg-query -W -f '${Version}' xfce4-panel 2>/dev/null) ;;
+        fedora) ver=$(rpm -q --qf '%{VERSION}' xfce4-panel 2>/dev/null) ;;
+    esac
+    ver=$(grep -o -m1 '[0-9]\+\.[0-9]\+' <<< "$ver" | head -1)
+    if [[ $(printf '%s\n' 4.20 "${ver:-0}" | sort -V | head -1) != 4.20 ]]; then
+        note "needs XFCE 4.20 or newer (this system has ${ver:-an older one}): the standard taskbar buttons stay"; return 0
+    fi
+    # shellcheck disable=SC2086
+    install_pkgs $BUILD >/dev/null || return 1
+    [[ $DRY == 1 ]] || pkg-config --atleast-version=4.19.4 libxfce4windowing-0 || return 1
+    run curl -fsSL -o "$TMP/docklike.tar.xz" "$DOCKLIKE_URL" || return 1
+    if [[ $DRY != 1 ]] && ! echo "$DOCKLIKE_SHA  $TMP/docklike.tar.xz" | sha256sum -c --quiet; then
+        note "the Docklike download didn't match its checksum: skipped"; return 0
+    fi
+    run tar -xf "$TMP/docklike.tar.xz" -C "$TMP" &&
+        run patch -d "$d" -p1 -s -i "$SRC/patches/docklike-0.5.1.patch" &&
+        run bash -c "cd '$d' && meson setup _build --prefix=/usr --buildtype=release >/dev/null && ninja -C _build >/dev/null" || return 1
+    pd=$(plugin_dir)
+    if [[ -f $pd/libdocklike.so ]]; then
+        [[ -f $pd/libdocklike.so.before-casement ]] || sudo_ cp "$pd/libdocklike.so" "$pd/libdocklike.so.before-casement" || return 1
+        sudo_ install -m 755 "$d/_build/src/libdocklike.so" "$pd/libdocklike.so" || return 1
+    else
+        sudo_ meson install -C "$d/_build" >/dev/null || return 1
+    fi
+    note "patched Docklike installed (run this installer again after a Docklike update)"
+}
+if [[ $EXTRAS == 1 ]]; then
+    step "Taskbar extras (patched Docklike plugin)"
+    build_docklike || note "the taskbar extras couldn't be built here: the standard taskbar buttons stay"
+fi
+
+step "Linking Casement's files into your account"
+run bash "$SRC/link.sh"
+
+step "The \"Casement\" choice on the sign-in screen"
+sudo_ install -m 755 "$SRC/bin/casement-session" /usr/local/bin/casement-session
+if [[ $DRY == 1 ]]; then echo "   would write: /usr/share/xsessions/casement.desktop"
+else sudo tee /usr/share/xsessions/casement.desktop >/dev/null <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Casement
+Comment=XFCE that looks and works like Windows 11
+Exec=/usr/local/bin/casement-session
+TryExec=startxfce4
+DesktopNames=XFCE
+EOF
+fi
+
+if [[ $SIGNIN == 1 ]]; then
+    step "Windows-style sign-in screen"
+    install_pkgs lightdm lightdm-webkit2-greeter
+    # the sign-in screen can't read your home folder: its copy of the theme gets its own fonts
+    run mkdir -p "$HOME/.local/share/xfce-win11/lightdm-theme/win11/fonts"
+    run bash -c "cp '$HOME'/.local/share/fonts/Selawik/*.ttf '$HOME/.local/share/xfce-win11/lightdm-theme/win11/fonts/'"
+    sudo_ "$SRC/bin/win11-login.sh" install
+    sudo_ "$SRC/bin/win11-login.sh" enable
+    sudo_ install -D -m 755 "$SRC/session-cover/session-cover" /usr/local/bin/session-cover
+    sudo_ install -D -m 755 "$SRC/smooth-boot/greeter-setup" /usr/local/lib/win11/greeter-setup
+    sudo_ install -D -m 644 "$SRC/smooth-boot/lightdm-session-cover.conf" /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf
+    sudo_ systemctl enable --force lightdm.service
+    note "the new sign-in screen shows from the next restart"
+fi
+
+if [[ $LXQT == 1 ]]; then
+    step "Setting up LXQt (your LXQt settings from before are kept for --uninstall)"
+    run python3 "$SRC/bin/casement-lxqt-setup"
+fi
+
+step "Your XFCE settings"
+if [[ $LXQT == 0 && ${XDG_CURRENT_DESKTOP:-} == *XFCE* && -n ${DISPLAY:-} ]]; then
+    run "$HOME/.local/bin/casement-setup"
+else
+    run mkdir -p "$HOME/.config/autostart"
+    if [[ $DRY == 1 ]]; then echo "   would write: ~/.config/autostart/casement-first-run.desktop"
+    else printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Casement first-run setup' \
+         'Exec=sh -c "exec \\"\\$HOME/.local/bin/casement-setup\\" --first-run"' 'OnlyShowIn=XFCE;LXQt;' 'NoDisplay=true' \
+         > "$HOME/.config/autostart/casement-first-run.desktop"; fi
+    note "they're applied at your next sign-in"
+fi
+
+step "Done"
+if [[ $LXQT == 1 ]]; then
+    note "Sign out and back in to LXQt: Casement's taskbar, Start menu and window style take over there."
+    note "The separate \"Casement\" session is on your sign-in screen too, if you'd rather keep LXQt as it was."
+elif [[ ${XDG_CURRENT_DESKTOP:-} == *XFCE* ]]; then
+    note "Casement is on. Sign out and back in once so everything starts fresh."
+else
+    note "Sign out, pick ${bold}Casement${off} on the sign-in screen (often under a gear or session menu), and sign in."
+fi
+note "Update: run the same command again.   Remove: add  | bash -s -- --uninstall"

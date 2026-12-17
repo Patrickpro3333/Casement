@@ -29,7 +29,7 @@ case "${1:-}" in
     # leaves the login screen without its page; the old one stays as .prev
     rm -rf "$DST.new"
     install -d -m 755 "$DST.new"
-    cp -r "$SRC"/. "$DST.new"/
+    cp -rL "$SRC"/. "$DST.new"/   # -L: real files, not the links link.sh made (the greeter can't read your home)
     rm -f "$DST.new/mock.js"     # browser-preview stand-in only
     chmod -R a+rX "$DST.new"
     if [[ -d $DST ]]; then rm -rf "$DST.prev"; mv "$DST" "$DST.prev"; fi

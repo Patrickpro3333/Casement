@@ -288,9 +288,24 @@ def run(*args):
         return ""
 
 
+# Casement also runs inside LXQt (its taskbar and window manager swapped in): there, leaving the session and the
+# power settings belong to LXQt
+LXQT = "LXQT" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+LXQT_LEAVE = {"--logout": "--logout", "--suspend": "--suspend", "--halt": "--shutdown", "--reboot": "--reboot"}
+
+
+def session_command(args):
+    """XFCE's session and power-settings commands as LXQt's, when running inside LXQt; others unchanged."""
+    if LXQT and args[0] == "xfce4-session-logout":
+        return ("lxqt-leave", LXQT_LEAVE[next((a for a in args[1:] if a in LXQT_LEAVE), "--logout")])
+    if LXQT and args[0] == "xfce4-power-manager-settings":
+        return ("lxqt-config-powermanagement",)
+    return args
+
+
 def spawn(*args):
     try:
-        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        subprocess.Popen(session_command(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
     except OSError:
         pass
@@ -905,13 +920,17 @@ def app_index():
                       key=lambda a: not a.should_show())  # shown apps win over hidden helpers
         for a in apps:
             did = a.get_id()
-            if a.get_startup_wm_class():
-                exact.setdefault(a.get_startup_wm_class().lower(), did)
             stem = did[:-len(".desktop")].lower() if did.endswith(".desktop") else did.lower()
-            for key in (stem, stem.rsplit(".", 1)[-1], os.path.basename(a.get_executable() or "").lower()):
+            exe = os.path.basename(a.get_executable() or "").lower()
+            wm = (a.get_startup_wm_class() or "").lower()
+            if wm:   # apps sharing a class (Thunar and its Bulk Rename): the one whose file is named like it wins
+                score = 2 if wm in (stem, stem.rsplit(".", 1)[-1]) else 1 if wm == exe else 0
+                if wm not in exact or score > exact[wm][1]:
+                    exact[wm] = (did, score)
+            for key in (stem, stem.rsplit(".", 1)[-1], exe):
                 if key:
                     loose.setdefault(key, did)
-        APP_INDEX = exact, loose
+        APP_INDEX = {k: v[0] for k, v in exact.items()}, loose
     return APP_INDEX
 
 
@@ -3261,11 +3280,14 @@ class QuickSettings(Gtk.Application):
         return page
 
     def sm_avatar(self, size):
-        face = os.path.expanduser("~/.face")
-        try:
-            pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(face, size, size, False)
-        except GLib.Error:
-            pix = None
+        pix = None   # your picture, else Casement's neutral one (icon themes may draw a distro logo instead)
+        for face in (os.path.expanduser("~/.face"),
+                     os.path.expanduser("~/.local/share/xfce-win11/lightdm-theme/win11/avatar.svg")):
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(face, size, size, False)
+                break
+            except GLib.Error:
+                pass
         glyph = sym_pixbuf("avatar-default-symbolic", int(size * 0.62))
         area = Gtk.DrawingArea()
         area.set_size_request(size, size)

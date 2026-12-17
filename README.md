@@ -11,6 +11,141 @@ Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
 
+## Install
+
+**Works on:**
+- Arch, CachyOS, EndeavourOS and Manjaro;
+- Ubuntu and its flavours (Lubuntu, Xubuntu, Kubuntu …) and Debian;
+- Fedora.
+
+Your current desktop can be XFCE, LXQt, GNOME, KDE or anything else.
+
+The whole install is one command. Here it is step by step, for people who have never used a terminal.
+
+### Step 1: open a terminal
+
+| System | How |
+|---|---|
+| Ubuntu, Lubuntu, Xubuntu, Debian | press **Ctrl+Alt+T**, or open the app menu and search for *Terminal* (on Lubuntu: *QTerminal*) |
+| Fedora | press the **Super/Windows** key, type *Terminal*, press Enter |
+| Arch, CachyOS, EndeavourOS, Manjaro | open the app menu and start *Terminal* (or *Konsole* on KDE) |
+
+### Step 2: Ubuntu, Lubuntu and Debian only: get `curl`
+
+These systems don't always have `curl`, the small tool that downloads the installer. Type this, press Enter, and
+type your password when asked:
+
+```bash
+sudo apt install -y curl
+```
+
+Fedora and the Arch family already have it.
+
+### Step 3: run the installer
+
+Copy this line, paste it into the terminal and press **Enter**. Use **Ctrl+Shift+V** to paste: Ctrl+V doesn't
+work in most terminals.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+```
+
+<details><summary>No curl? Use wget instead</summary>
+
+```bash
+wget -qO- https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+```
+</details>
+
+Run it as yourself. Don't put `sudo` in front.
+
+### Step 4: answer two questions
+
+Press **Enter** to take the suggested answer.
+
+1. **Taskbar extras?** (suggested: yes) Live window previews, End Task, and "Pin to taskbar" from the Start menu.
+   They're built from source and need XFCE 4.20 or newer; older systems skip this by themselves.
+2. **Windows-style sign-in screen?** (suggested: no) Only asked on Arch-based systems. It *replaces* your login
+   screen.
+
+### Step 5: type your password
+
+When it asks for your password, type it and press Enter. **Nothing appears while you type**, not even dots;
+that's normal on Linux.
+
+### Step 6: wait
+
+It installs the XFCE parts and downloads the theme, icons, cursors and font. This takes about **5 to 15 minutes**,
+depending on your internet. It's finished when you see **== Done**.
+
+### Step 7: sign out and back in
+
+Open your menu and **sign out** (also called *log out*). Then:
+
+| You ran it from | What to do on the sign-in screen |
+|---|---|
+| **XFCE** | just sign in again |
+| **LXQt** (Lubuntu) | just sign in again |
+| **GNOME** (Ubuntu, Fedora) | click your name, then the **gear** at the bottom right, choose **Casement**, sign in |
+| **KDE Plasma** (Kubuntu, Fedora KDE) | choose **Casement** in the *Session* list at the bottom left, sign in |
+| other sign-in screens | look for a *Session* menu, often a small icon in a corner, choose **Casement** |
+
+At the first sign-in, give it a few seconds: Casement finishes setting up the look and restarts the taskbar
+once. **That's it.**
+
+### If something didn't change
+
+- **The look or the taskbar is missing:** open a terminal in the Casement desktop and run
+  `~/.local/bin/casement-setup`. It applies everything again.
+- **You want your old desktop back:** see *Update or remove* below.
+- **Preview first:** add `| bash -s -- --dry-run` to the command in Step 3 to see every step without changing
+  anything.
+
+### The look is applied automatically
+
+There is nothing to set up yourself. The installer, or your first sign-in afterwards, applies:
+
+- **Theme**: Fluent dark for windows and apps, and LXQt's Qt apps get a matching dark palette.
+- **Icons**: Win11. **Cursor**: We10XOS at 30 px. **Font**: Selawik.
+- **Taskbar**: Start, Search, Task View, app buttons, tray, battery and brightness, clock and show-desktop,
+  left-aligned.
+- **Start menu**: Pinned apps, All apps, search, and Recommended (your most-opened apps).
+- **Quick settings**: volume, brightness, battery and power mode.
+- **Windows shortcuts** (see below).
+- **Wallpaper**.
+
+The theme, icons, cursors and font are downloaded from their authors' GitHub pages during the install.
+
+Your previous XFCE and LXQt settings are saved first, and uninstalling puts them back.
+
+### Keyboard shortcuts
+
+| Keys | Does |
+|---|---|
+| **Win** | Start menu |
+| **Alt+Tab** / **Win+Tab** | switch windows, with previews / Task View and desktops |
+| **Win+←/→/↑/↓** | snap a window to a half, maximize it, restore or minimize it |
+| **Win+A** | quick settings |
+| **Win+V** | clipboard history |
+| **Win+Shift+S** or **Print** | snip part of the screen |
+| **Win+X** | quick-link menu (Task Manager, Settings, Terminal…) |
+| **Win+M** / **Win+Shift+M** | minimize all / restore |
+| **Win+E** / **Win+I** / **Win+L** | file manager / settings / lock |
+| **Ctrl+Alt+Del** | sign-out screen |
+
+### Update or remove
+
+- **Update**: run the same command again.
+- **Remove**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --uninstall
+  ```
+  This puts your old XFCE and LXQt settings back and removes the Casement sign-in choice. Installed packages,
+  themes and fonts stay; remove them with your package manager if you like.
+- **Preview first**: add `| bash -s -- --dry-run` to see every step without changing anything.
+
+Casement runs on X11. Wayland-only setups still get the "Casement" choice at sign-in, which starts an X11 session.
+
 ## What it does
 
 **Taskbar and Start menu** (`bin/win11-quick-settings`, one Python/GTK program that runs in the background)
@@ -47,11 +182,10 @@ Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
 - `ram`: smaller compressed-swap index and a few on-demand services, for lower memory use at idle.
 - `power-mode`: Windows-style power modes (Save Energy / Balanced / Maximum Performance).
 
-## Status
+## Working on Casement
 
-This is a personal setup published as-is. Read a script before running it.
-
-**Your own files: `bash link.sh`.** This links every per-user file to this folder:
+`install.sh` uses `link.sh`. If you cloned the repository to change it, run `bash link.sh` yourself. It links
+every per-user file to your clone:
 - `bin/` goes to `~/.local/bin`, the start-up entries to `~/.config/autostart`, the taskbar style to
   `~/.config/gtk-3.0`, and the other folders to `~/.local/share/xfce-win11/`.
 - The desktop then runs straight from this folder, so whatever you edit here is live at once and shows up in git.
@@ -60,18 +194,23 @@ This is a personal setup published as-is. Read a script before running it.
 
 The desktop runs whichever git branch is checked out, so switching branches switches your desktop too.
 
-**System parts**, run with `sudo` and most take `undo`:
-- `smooth-boot/install.sh`, `boot-splash/install.sh`, `ram/install.sh`, `power-mode/install.sh`,
-  `phone-sudo/setup.sh`, and `bin/win11-login.sh install` for the sign-in screen.
+**Extras the installer leaves out**: tuned for one machine, or personal. They're run with `sudo`, and most take `undo`:
+- `smooth-boot/install.sh`: boot splash on the Intel driver from the start (Intel graphics, mkinitcpio, Limine).
+- `power-mode/install.sh`: CPU limits for the three power modes (tuned for an i7-8750H).
+- `ram/install.sh`: a smaller compressed swap.
+- `phone-sudo/setup.sh`: type `sudo` passwords from your phone, over Tailscale.
+- `boot-splash/install.sh`: hand the boot splash over to the sign-in screen (Plymouth and LightDM).
 - They *copy* from this folder into `/usr`, `/etc` and `/usr/local`. Root never runs code from your home
   folder, because a root program read from a folder you can write to would let any program of yours become root.
 - Run them again after you change those parts.
 
-## Needs
+## What the installer sets up
+
+You don't need to install any of this yourself; it's listed so you know what's added.
 
 | What | Used for |
 |---|---|
-| XFCE 4.20, X11, xfwm4 with compositing | everything |
+| XFCE 4.18 or newer (4.20 for the taskbar extras), X11, xfwm4 with compositing | everything |
 | `python-gobject`, `libwnck3`, `python-xlib`, `python-cairo` | the taskbar program and the Welcome cover |
 | `xfce4-genmon-plugin` | the battery and brightness button |
 | `lightdm`, `lightdm-webkit2-greeter` | the sign-in screen |

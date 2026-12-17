@@ -2,5 +2,6 @@
 Type=Application
 Name=Windows 11 idle lock
 Comment=Lock with the sign-in screen when the screensaver starts
-Exec=sh -c 'exec "$HOME/.local/bin/win11-idle-lock"'
+Exec=sh -c "exec \\"\\$HOME/.local/bin/win11-idle-lock\\""
 NoDisplay=true
+OnlyShowIn=XFCE;

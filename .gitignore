@@ -3,3 +3,4 @@ __pycache__/
 *.before*
 *.tmp
 _build/
+screenshots/
