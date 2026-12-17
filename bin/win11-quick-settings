@@ -2128,6 +2128,8 @@ class QuickSettings(Gtk.Application):
                 ["xfce4-terminal", "--title=Change a password", "-x", "passwd"])),
             ("Task Manager", lambda: self.signout_run(["xfce4-taskmanager"])),
         ]
+        if not GLib.find_program_in_path("dm-tool"):   # switching users goes through LightDM; other login screens: none
+            options = [o for o in options if o[0] != "Switch user"]
         for label, act in options:
             b = css_class(Gtk.Button(), "so-item")
             b.add(Gtk.Label(label=label, xalign=0))

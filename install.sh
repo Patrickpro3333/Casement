@@ -159,16 +159,17 @@ fi
 
 TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
 step "Theme, icons, cursors and font (from their authors)"
+from_author() {   # what, git repository, its install command
+    run git clone -q --depth 1 "$2" "$TMP/${1// /-}" && run bash -c "cd '$TMP/${1// /-}' && $3 >/dev/null" ||
+        note "couldn't install the $1 (no internet?): run this installer again later"
+}
 if [[ -d $HOME/.themes/Fluent-round-Dark ]]; then note "Fluent theme: already there"
-else run git clone -q --depth 1 https://github.com/vinceliuice/Fluent-gtk-theme "$TMP/fluent" &&
-     run bash -c "cd '$TMP/fluent' && ./install.sh -c dark --tweaks round -d '$HOME/.themes' >/dev/null"; fi
+else from_author "Fluent theme" https://github.com/vinceliuice/Fluent-gtk-theme "./install.sh -c dark --tweaks round -d '$HOME/.themes'"; fi
 if [[ -d $HOME/.local/share/icons/Win11-dark ]]; then note "Win11 icons: already there"
-else run git clone -q --depth 1 https://github.com/yeyushengfan258/Win11-icon-theme "$TMP/icons" &&
-     run bash -c "cd '$TMP/icons' && ./install.sh -d '$HOME/.local/share/icons' >/dev/null"; fi
+else from_author "Win11 icons" https://github.com/yeyushengfan258/Win11-icon-theme "./install.sh -d '$HOME/.local/share/icons'"; fi
 if [[ -d $HOME/.local/share/icons/We10XOS-cursors || -d $HOME/.icons/We10XOS-cursors || -d /usr/share/icons/We10XOS-cursors ]]; then
-     note "We10XOS cursors: already there"
-else run git clone -q --depth 1 https://github.com/yeyushengfan258/We10XOS-cursors "$TMP/cursors" &&
-     run bash -c "cd '$TMP/cursors' && ./install.sh >/dev/null"; fi
+    note "We10XOS cursors: already there"
+else from_author "We10XOS cursors" https://github.com/yeyushengfan258/We10XOS-cursors "./install.sh"; fi
 if compgen -G "$HOME/.local/share/fonts/Selawik/*.ttf" >/dev/null; then note "Selawik font: already there"
 else run curl -fsSL -o "$TMP/selawik.zip" "$SELAWIK_URL" &&
      run python3 -c "
@@ -178,7 +179,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     for n in z.namelist():
         if n.lower().endswith('.ttf'):
             open(os.path.join(dst, os.path.basename(n)), 'wb').write(z.read(n))" "$TMP/selawik.zip" &&
-     run fc-cache -f "$HOME/.local/share/fonts"; fi
+     run fc-cache -f "$HOME/.local/share/fonts" || note "couldn't install the Selawik font (no internet?): run this installer again later"
+fi
 
 build_docklike() {   # the patched Docklike plugin; on any failure the system's own Docklike stays
     local d=$TMP/xfce4-docklike-plugin-0.5.1 pd ver
