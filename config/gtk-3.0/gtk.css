@@ -1,0 +1,71 @@
+/* Windows 11-style taskbar buttons for the XFCE docklike plugin.
+   active_group = focused app, open_group = open but not focused/minimized.
+   Delete this block to go back to docklike's own indicators. */
+.xfce4-panel.background button.open_group,
+.xfce4-panel.background button.active_group {
+  background-repeat: no-repeat;
+  background-position: 50% 100%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+.xfce4-panel.background button.open_group {
+  background-color: transparent;
+  background-image: url("../../.local/share/xfce-win11/pill-open.svg");
+  background-size: 8px 4px;
+}
+.xfce4-panel.background button.active_group {
+  background-color: rgba(255, 255, 255, 0.09);
+  background-image: url("../../.local/share/xfce-win11/pill-active.svg");
+  background-size: 20px 4px;
+}
+.xfce4-panel.background button.hover_group {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+}
+.xfce4-panel.background button.active_group.hover_group {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* same-size 40x40 buttons, inset 4px from the taskbar edge like Windows 11 (48px a button, as before) */
+#docklike-23 button {
+  min-width: 40px;
+  margin: 4px 4px;
+  padding: 0;
+  border-radius: 0;
+}
+.xfce4-panel.background button.open_group,
+.xfce4-panel.background button.active_group {
+  background-position: 50% 97%; /* 1px above the tile's bottom edge, clear of the icon */
+}
+
+/* Windows 11: the taskbar app tile (focused, or under the mouse) has rounded corners and a faint
+   edge. The id selector is needed to beat "#docklike-23 button { border-radius: 0 }" above. */
+#docklike-23 button.active_group,
+#docklike-23 button.hover_group {
+  border-radius: 4px;
+}
+#docklike-23 button.active_group {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* battery & brightness button (Generic Monitor): square, subtle hover like the tray */
+#genmon-33 button { border-radius: 4px; padding: 0 4px; margin: 4px 0; border: none; box-shadow: none; background-image: none; background-color: transparent; }
+#genmon-33 button:hover { background-color: rgba(255, 255, 255, 0.08); }
+#genmon-33 button:active { background-color: rgba(255, 255, 255, 0.05); }
+
+/* Tray "show hidden icons" arrow: a quarter turn makes its > (hidden) and < (shown) the Windows 11
+   ^ and v. Panel arrow buttons draw it with their own style; other panel toggles draw no built-in icon. */
+.xfce4-panel button.toggle { -gtk-icon-transform: rotate(-90deg); }
+
+/* Windows 11: tray-area buttons (arrow, clock, bell, show desktop) get the same 40px-tall rounded
+   hover tile as the taskbar apps; the battery button above already sits 4px in */
+#systray-25 button, #clock-27 button, #notification-plugin-28 button, #showdesktop-30 button {
+  border-radius: 4px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+/* the bell stays the size it was before the panel icon size went from 28 to 32 */
+#notification-plugin-28 image { -gtk-icon-transform: scale(0.85); }
+/* the tray's ^ arrow, a bit bigger like Windows 11's */
+#systray-25 button.toggle { -gtk-icon-transform: rotate(-90deg) scale(1.4); }

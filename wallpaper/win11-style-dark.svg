@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#03060f"/>
+      <stop offset="0.55" stop-color="#071533"/>
+      <stop offset="1" stop-color="#02040a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="1060" cy="560" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a6fe0" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#0d3a8f" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#05122e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="petalA" x1="0" y1="0" x2="0" y2="-430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0a2f7a" stop-opacity="0.9"/>
+      <stop offset="0.6" stop-color="#1f6fe0" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#7cc8ff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="petalB" x1="0" y1="0" x2="0" y2="-310" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#153f9c" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#b6e3ff" stop-opacity="0.9"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="38"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <path id="p" d="M0,0 C95,-110 125,-300 0,-430 C-125,-300 -95,-110 0,0 Z"/>
+    <path id="q" d="M0,0 C70,-90 90,-220 0,-310 C-90,-220 -70,-90 0,0 Z"/>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#halo)"/>
+  <g transform="translate(1060 600)">
+    <g filter="url(#glow)" opacity="0.7">
+      <circle r="300" fill="#1d5fd0" opacity="0.5"/>
+    </g>
+    <g filter="url(#soft)" stroke="#9fd6ff" stroke-opacity="0.25" stroke-width="1.5">
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(0)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(45)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(90)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(135)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(180)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(225)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(270)"/>
+      <use xlink:href="#p" fill="url(#petalA)" transform="rotate(315)"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(22.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(67.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(112.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(157.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(202.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(247.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(292.5)" opacity="0.8"/>
+      <use xlink:href="#q" fill="url(#petalB)" transform="rotate(337.5)" opacity="0.8"/>
+    </g>
+    <circle r="46" fill="#cfeaff" opacity="0.35" filter="url(#glow)"/>
+  </g>
+</svg>
