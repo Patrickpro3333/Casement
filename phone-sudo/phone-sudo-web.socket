@@ -1,0 +1,8 @@
+[Unit]
+Description=Sudo for Claude web page: starts the page's server when the phone opens it
+
+[Socket]
+ListenStream=127.0.0.1:7682
+
+[Install]
+WantedBy=sockets.target

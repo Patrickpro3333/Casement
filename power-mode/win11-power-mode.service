@@ -1,0 +1,13 @@
+[Unit]
+Description=Win11 power modes: CPU limits per power-profiles-daemon mode
+After=power-profiles-daemon.service
+Wants=power-profiles-daemon.service
+
+[Service]
+ExecStart=/usr/local/bin/win11-power-mode
+ExecStopPost=/usr/local/bin/win11-power-mode reset
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

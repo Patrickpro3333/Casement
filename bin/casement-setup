@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Applies Casement's look and shortcuts to XFCE: theme, icons, cursor, font, window style, the Windows 11 taskbar,
+# keyboard shortcuts (Win key, Alt+Tab, Win+V, Win+arrows ...) and the wallpaper.
+#   casement-setup              apply now (in an XFCE session)
+#   casement-setup --first-run  the same, run once at the first Casement sign-in; then removes its start-up entry
+# The first time, the XFCE settings from before are kept in ~/.config/xfce4-before-casement.tar.gz
+# (the installer's --uninstall puts them back).
+set -euo pipefail
+BIN=$HOME/.local/bin
+S=$HOME/.local/share/xfce-win11
+BACKUP=$HOME/.config/xfce4-before-casement.tar.gz
+
+[[ -e $BACKUP || ! -d $HOME/.config/xfce4 ]] || tar -czf "$BACKUP" -C "$HOME/.config" xfce4
+
+set_() { xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4"; }
+
+# look: Fluent dark, Win11 icons, We10XOS cursor, Selawik
+set_ xsettings /Net/ThemeName string Fluent-round-Dark
+set_ xsettings /Net/IconThemeName string Win11-dark
+set_ xsettings /Gtk/CursorThemeName string We10XOS-cursors
+set_ xsettings /Gtk/CursorThemeSize int 30   # the We10XOS theme has 24, 30, 36 and 48 px
+set_ xsettings /Gtk/FontName string "Selawik 10"
+set_ xsettings /Gtk/DecorationLayout string "icon,menu:minimize,maximize,close"
+set_ xsettings /Xft/HintStyle string hintslight
+set_ xsettings /Xft/RGBA string rgb
+
+# windows: Fluent frames, app icon and title on the left, Windows button order, shadows on menus, compositing on
+set_ xfwm4 /general/theme string Fluent-round-Dark
+set_ xfwm4 /general/button_layout string "O|HMC"
+set_ xfwm4 /general/show_app_icon bool true
+set_ xfwm4 /general/title_alignment string left
+set_ xfwm4 /general/title_font string "Selawik Semibold 10"
+set_ xfwm4 /general/show_dock_shadow bool false
+set_ xfwm4 /general/show_popup_shadow bool true
+set_ xfwm4 /general/use_compositing bool true
+
+# shortcuts: XFCE copies its defaults into the custom lists at the first sign-in, but only into empty ones; do that
+# here first, so the result is the same whether or not XFCE ever ran, and nothing of XFCE's own is lost
+K=xfce4-keyboard-shortcuts
+for part in commands xfwm4; do
+    xfconf-query -c $K -l | grep -q "^/$part/custom/" && continue
+    xfconf-query -c $K -l -v | grep "^/$part/default/" | while read -r prop value; do
+        type=string; [[ $prop == */startup-notify ]] && type=bool
+        set_ $K "${prop/\/default\//\/custom\/}" $type "$value"
+    done
+    set_ $K "/$part/custom/override" bool true
+done
+# Casement's take these keys, so the window manager's own versions let go of them
+for key in "<Alt>Tab" "<Alt><Shift>Tab" "<Super>Tab" "<Super>Left" "<Super>Right" "<Super>Up" "<Super>Down"; do
+    xfconf-query -c $K -p "/xfwm4/custom/$key" -r 2>/dev/null || true
+done
+while IFS='|' read -r key cmd; do
+    set_ $K "/commands/custom/$key" string "$cmd"
+done <<EOF
+Super_L|$BIN/win11 --start
+<Super>s|$BIN/win11 --start
+<Super>q|$BIN/win11 --start
+<Alt>F1|$BIN/win11 --start
+<Alt>Tab|$BIN/win11 --alttab
+<Alt><Shift>Tab|$BIN/win11 --alttab --reverse
+<Super>Tab|$BIN/win11 --taskview
+<Super>a|$BIN/win11 --toggle
+<Super>v|$BIN/win11 --clipboard
+<Super>x|$BIN/win11 --quicklink
+<Super>Left|$BIN/win11 --snap left
+<Super>Right|$BIN/win11 --snap right
+<Super>Up|$BIN/win11 --snap up
+<Super>Down|$BIN/win11 --snap down
+<Super>m|$BIN/win11 --minimize-all
+<Super><Shift>m|$BIN/win11 --restore-all
+<Super>Home|$BIN/win11 --minimize-others
+<Primary><Super>d|$BIN/win11 --new-desktop
+<Primary><Super>F4|$BIN/win11 --close-desktop
+<Super><Shift>s|$BIN/win11 --snip
+Print|$BIN/win11 --snip
+<Super>Print|$BIN/win11 --screenshot
+<Primary><Alt>Delete|$BIN/win11 --logout
+XF86AudioRaiseVolume|$BIN/win11 --volume up
+XF86AudioLowerVolume|$BIN/win11 --volume down
+XF86AudioMute|$BIN/win11 --volume mute
+XF86AudioMicMute|$BIN/win11 --mic-mute
+<Super>e|thunar
+<Super>i|xfce4-settings-manager
+<Super>l|xflock4
+<Super>r|xfce4-appfinder -c
+<Super>p|xfce4-display-settings --minimal
+EOF
+
+# the taskbar
+"$BIN/xfce-win11-panel.sh"
+
+# wallpaper on every monitor and workspace XFCE knows, or on each connected screen
+wall=$S/lightdm-theme/win11/bg.png
+keys=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)
+if [[ -z $keys ]]; then
+    for m in $(xrandr --listactivemonitors 2>/dev/null | awk 'NR > 1 {print $NF}'); do
+        for w in 0 1 2 3; do keys+=$'\n'"/backdrop/screen0/monitor$m/workspace$w/last-image"; done
+    done
+fi
+for k in $keys; do
+    set_ xfce4-desktop "$k" string "$wall"
+    set_ xfce4-desktop "${k%/last-image}/image-style" int 5
+done
+pgrep -u "$(id -u)" -x xfdesktop >/dev/null && { xfdesktop --reload 2>/dev/null || true; }   # started fresh, it would cover LXQt's desktop
+
+# inside LXQt: LXQt's side (window manager, panel, shortcuts, look, wallpaper)
+[[ ${XDG_CURRENT_DESKTOP:-} == *LXQt* ]] && "$BIN/casement-lxqt-setup"
+
+if [[ ${1:-} == --first-run ]]; then
+    rm -f "$HOME/.config/autostart/casement-first-run.desktop"
+fi
+echo "Casement look applied."

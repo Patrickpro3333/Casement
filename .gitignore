@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.before*
+*.tmp
+_build/
+screenshots/

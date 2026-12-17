@@ -1,0 +1,33 @@
+#!/bin/sh
+# Send a command to the running win11-quick-settings app, e.g. "win11 --snap left".
+# This reaches it over D-Bus in a few milliseconds; starting the app's own
+# command-line client takes about 300 ms, which shows on keyboard shortcuts.
+# If the app is not running, start it with the command instead. If it is
+# running but does not answer within 6 seconds (stuck), restart it. The app gives
+# its own sound/settings commands up to 4 s, so a slow sound server is not "stuck".
+set -f
+APP="$HOME/.local/bin/win11-quick-settings"
+list=
+for a in "$@"; do list="$list${list:+, }'$a'"; done
+gdbus call --session --timeout 6 --dest local.xfce.Win11QuickSettings \
+    --object-path /local/xfce/Win11QuickSettings --method org.gtk.Actions.Activate \
+    run "[<@as [$list]>]" "{}" >/dev/null 2>&1 && exit 0
+
+# no answer: if an instance has been running for more than 15 s, it is stuck
+for pid in $(pgrep -u "$(id -u)" -f "^(/usr/bin/)?python3? [^ ]*/win11-quick-settings( |\$)"); do
+    age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
+    if [ -n "$age" ] && [ "$age" -gt 15 ]; then
+        kill "$pid" 2>/dev/null
+        sleep 0.5
+        kill -9 "$pid" 2>/dev/null
+    fi
+done
+# a new copy started while the old one still holds the D-Bus name would hand
+# the command to it and wait forever, so wait (up to 3 s) until the name is free
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+    gdbus call --session --timeout 1 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner local.xfce.Win11QuickSettings 2>/dev/null |
+        grep -q true || break
+    sleep 0.1
+done
+exec "$APP" "$@"

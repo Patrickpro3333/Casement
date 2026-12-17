@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Windows 11 quick settings
+Exec=sh -c "exec \\"\\$HOME/.local/bin/win11-keepalive\\""
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;LXQt;

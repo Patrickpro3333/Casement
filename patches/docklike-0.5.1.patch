@@ -1,0 +1,445 @@
+--- a/meson.build
++++ b/meson.build
+@@ -44,6 +44,9 @@
+ x11_deps += dependency('gdk-x11-3.0', version: dependency_versions['gtk'], required: get_option('x11'))
+ x11_deps += dependency('x11', version: dependency_versions['x11'], required: get_option('x11'))
+ x11_deps += dependency('xi', version: dependency_versions['xi'], required: get_option('x11'))
++x11_deps += dependency('xres', required: get_option('x11'))   # End Task: the real process behind a window
++x11_deps += dependency('xcomposite', required: get_option('x11'))   # live previews: kept window pictures
++x11_deps += dependency('cairo-xlib', required: get_option('x11'))
+ x11_deps += dependency('libxfce4windowing-x11-0', version: dependency_versions['libxfce4windowing'], required: get_option('x11'))
+ 
+ # Feature: 'wayland'
+--- a/src/Dock.cpp
++++ b/src/Dock.cpp
+@@ -86,6 +86,21 @@
+ 		g_list_free(children);
+ 	}
+ 
++	// pins or unpins an app by its launcher id from outside the dock, e.g. the Start menu:
++	//   xfce4-panel --plugin-event=docklike-N:pin:string:firefox   (or :unpin:)
++	void setPinned(const std::string& id, bool pinned)
++	{
++		std::shared_ptr<AppInfo> appInfo = AppInfos::search(Help::String::toLowercase(id));
++		if (!appInfo || appInfo->mPath.empty()) // unknown id: search() returns an app without a launcher
++			return;
++		Group* group = prepareGroup(appInfo);
++		if (group->mPinned == pinned)
++			return;
++		group->mPinned = pinned;
++		savePinned();
++		drawGroups(); // rebuild in the saved order: pinned apps first, then open windows
++	}
++
+ 	void drawGroups()
+ 	{
+ 		// Remove old groups
+--- a/src/Dock.hpp
++++ b/src/Dock.hpp
+@@ -42,6 +42,7 @@
+ 
+ 	void moveButton(Group* moving, Group* dest);
+ 	void savePinned();
++	void setPinned(const std::string& id, bool pinned);
+ 	void drawGroups();
+ 
+ 	void hoverSupered(bool on);
+--- a/src/Group.cpp
++++ b/src/Group.cpp
+@@ -18,6 +18,18 @@
+ 
+ #include "Group.hpp"
+ 
++#include <glib/gstdio.h>
++#include <csignal>
++#include <set>
++#include <sys/syscall.h>
++#include <unistd.h>
++#include <vector>
++#ifdef ENABLE_X11
++#include <gdk/gdkx.h>
++#include <X11/extensions/XRes.h>
++#include <libxfce4windowing/xfw-x11.h>
++#endif
++
+ static GtkTargetEntry entries[1] = {{(gchar*)"application/docklike_group", 0, 0}};
+ static GtkTargetList* targetList = gtk_target_list_new(entries, 1);
+ 
+@@ -178,7 +190,7 @@
+ 			else
+ 				me->setMouseLeaveTimeout();
+ 
+-			if (Settings::showPreviews)
++			if (Settings::showPreviews && !me->mGroupMenu.mVisible) // Win11: GroupMenu::hide stops them
+ 				me->mWindows.forEach([](GroupWindow* w) -> void {
+ 					w->mGroupMenuItem->mPreviewTimeout.stop();
+ 				});
+@@ -299,6 +311,89 @@
+ 		if (!w->getState(XFW_WINDOW_STATE_SKIP_TASKLIST))
+ 			Xfw::close(w, 0);
+ 	});
++}
++
++// Windows 11 "End task": ask the apps behind this group's windows to quit, and force them after 2 s
++void Group::endTask()
++{
++	std::set<pid_t> pids;
++	mWindows.forEach([&pids](GroupWindow* w) -> void {
++		if (w->getState(XFW_WINDOW_STATE_SKIP_TASKLIST))
++			return;
++		pid_t pid = 0;
++#ifdef ENABLE_X11
++		GdkDisplay* display = gdk_display_get_default();
++		if (GDK_IS_X11_DISPLAY(display))
++		{
++			// the X server knows the real process behind a window, also for sandboxed (Flatpak) apps,
++			// whose own _NET_WM_PID is a number from inside their sandbox
++			XResClientIdSpec spec = {(XID)xfw_window_x11_get_xid(w->mXfwWindow), XRES_CLIENT_ID_PID_MASK};
++			long count = 0;
++			XResClientIdValue* ids = nullptr;
++			if (XResQueryClientIds(GDK_DISPLAY_XDISPLAY(display), 1, &spec, &count, &ids) == Success)
++			{
++				for (long i = 0; i < count && pid <= 0; i++)
++					pid = XResGetClientPid(&ids[i]);
++				XResClientIdsDestroy(count, ids);
++			}
++		}
++		else
++#endif
++		{
++			XfwApplication* app = xfw_window_get_application(w->mXfwWindow);
++			XfwApplicationInstance* instance = app != nullptr ? xfw_application_get_instance(app, w->mXfwWindow) : nullptr;
++			pid = instance != nullptr ? xfw_application_instance_get_pid(instance) : 0;
++		}
++		if (pid > 1 && pid != getpid())
++			pids.insert(pid);
++	});
++
++	// a pidfd stays tied to that exact process, so the forced end can never hit a reused PID
++	auto* pidfds = new std::vector<int>();
++	for (pid_t pid : pids)
++	{
++		int fd = (int)syscall(SYS_pidfd_open, pid, 0);
++		if (fd < 0)
++			continue;
++		syscall(SYS_pidfd_send_signal, fd, SIGTERM, nullptr, 0);
++		pidfds->push_back(fd);
++	}
++	g_timeout_add(2000, +[](gpointer data) -> gboolean {
++		auto* fds = static_cast<std::vector<int>*>(data);
++		for (int fd : *fds)
++		{
++			syscall(SYS_pidfd_send_signal, fd, SIGKILL, nullptr, 0);   // fails harmlessly if it already quit
++			::close(fd);
++		}
++		delete fds;
++		return G_SOURCE_REMOVE; }, pidfds);
++}
++
++// puts a copy of this app's launcher on the desktop, marked trusted so Xfce starts it without asking
++void Group::addToDesktop()
++{
++	const gchar* desktopDir = g_get_user_special_dir(G_USER_DIRECTORY_DESKTOP);
++	gchar* contents = nullptr;
++	gsize length = 0;
++	if (mAppInfo->mPath.empty() || desktopDir == nullptr
++		|| !g_file_get_contents(mAppInfo->mPath.c_str(), &contents, &length, nullptr))
++		return;
++	g_mkdir_with_parents(desktopDir, 0755);
++	gchar* base = g_path_get_basename(mAppInfo->mPath.c_str());
++	gchar* target = g_build_filename(desktopDir, base, nullptr);
++	if (g_file_set_contents(target, contents, length, nullptr))
++	{
++		g_chmod(target, 0755);
++		// Xfce trusts a desktop launcher whose SHA-256 is stored in this file attribute
++		gchar* sum = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar*)contents, length);
++		GFile* file = g_file_new_for_path(target);
++		g_file_set_attribute_string(file, "metadata::xfce-exe-checksum", sum, G_FILE_QUERY_INFO_NONE, nullptr, nullptr);
++		g_object_unref(file);
++		g_free(sum);
++	}
++	g_free(target);
++	g_free(base);
++	g_free(contents);
+ }
+ 
+ void Group::resize()
+@@ -877,6 +972,14 @@
+ 			}),
+ 			mAppInfo.get());
+ 
++		item = gtk_menu_item_new_with_label(_("Add to Desktop"));
++		gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
++		g_signal_connect(G_OBJECT(item), "activate",
++			G_CALLBACK(+[](GtkMenuItem* _item, Group* group) {
++				group->addToDesktop();
++			}),
++			this);
++
+ 		const gchar* const* actions = mAppInfo->getActions();
+ 		if (actions[0] != nullptr)
+ 		{
+@@ -904,9 +1007,32 @@
+ 				group->closeAll();
+ 			}),
+ 			this);
++
++		if (mWindowsCount > 0)
++		{
++			item = gtk_menu_item_new_with_label(_("End Task"));
++			gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
++			g_signal_connect(G_OBJECT(item), "activate",
++				G_CALLBACK(+[](GtkMenuItem* _item, Group* group) {
++					group->endTask();
++				}),
++				this);
++		}
+ 	}
+ 	else
+ 	{
++		if (mWindowsCount > 0)
++		{
++			GtkWidget* item = gtk_menu_item_new_with_label(_("End Task"));
++			gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
++			g_signal_connect(G_OBJECT(item), "activate",
++				G_CALLBACK(+[](GtkMenuItem* _item, Group* group) {
++					group->endTask();
++				}),
++				this);
++			gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
++		}
++
+ 		if (mPinned)
+ 		{
+ 			// when a pinned app loses its icon (typically the app is uninstalled) the user may want to remove it from the dock
+--- a/src/Group.hpp
++++ b/src/Group.hpp
+@@ -73,6 +73,8 @@
+ 	void activate(guint32 timestamp);
+ 	void scrollWindows(guint32 timestamp, GdkScrollDirection direction);
+ 	void closeAll();
++	void endTask();
++	void addToDesktop();
+ 
+ 	void resize();
+ 	void updateStyle();
+--- a/src/GroupMenu.cpp
++++ b/src/GroupMenu.cpp
+@@ -159,6 +159,7 @@
+ 		{
+ 			mGroup->mWindows.forEach([](GroupWindow* w) -> void {
+ 				w->mGroupMenuItem->updatePreview();
++				w->mGroupMenuItem->mPreviewTimeout.start(); // Win11: live while the pop-up shows
+ 			});
+ 			gtk_window_resize(GTK_WINDOW(mWindow), 1, 1);
+ 		}
+@@ -232,6 +233,9 @@
+ void GroupMenu::hide()
+ {
+ 	mVisible = false;
++	mGroup->mWindows.forEach([](GroupWindow* w) -> void {
++		w->mGroupMenuItem->mPreviewTimeout.stop();
++	});
+ 	gtk_widget_hide(mWindow);
+ }
+ 
+--- a/src/GroupMenuItem.cpp
++++ b/src/GroupMenuItem.cpp
+@@ -19,6 +19,8 @@
+ #ifdef ENABLE_X11
+ #include <gdk/gdkx.h>
+ #include <libxfce4windowing/xfw-x11.h>
++#include <X11/extensions/Xcomposite.h>
++#include <cairo-xlib.h>
+ #endif
+ 
+ #include "GroupMenuItem.hpp"
+@@ -102,6 +104,16 @@
+ 		}),
+ 		this);
+ 
++	g_signal_connect(G_OBJECT(mItem), "button-release-event",
++		G_CALLBACK(+[](GtkWidget* widget, GdkEventButton* event, GroupMenuItem* me) {
++			// Win11: a clicked preview closes the pop-up (on release, so the click stays ours); the X's release
++			// also bubbles up here, and closing one window must leave the pop-up open
++			if (event->button == GDK_BUTTON_PRIMARY && event->window != gtk_button_get_event_window(me->mCloseButton))
++				me->mGroupWindow->mGroup->mGroupMenu.hide();
++			return true;
++		}),
++		this);
++
+ 	g_signal_connect(G_OBJECT(mItem), "enter-notify-event",
+ 		G_CALLBACK(+[](GtkWidget* widget, GdkEventCrossing* event, GroupMenuItem* me) {
+ 			if (event->state & GDK_BUTTON1_MASK)
+@@ -131,6 +143,14 @@
+ GroupMenuItem::~GroupMenuItem()
+ {
+ 	mPreviewTimeout.stop();
++#ifdef ENABLE_X11
++	if (mKeptPixmap)
++	{
++		gdk_x11_display_error_trap_push(Plugin::mDisplay);
++		XFreePixmap(gdk_x11_display_get_xdisplay(Plugin::mDisplay), mKeptPixmap);
++		gdk_x11_display_error_trap_pop_ignored(Plugin::mDisplay);
++	}
++#endif
+ 	g_object_unref(mItem);
+ }
+ 
+@@ -171,8 +191,106 @@
+ 	}
+ }
+ 
++// Win11: hold on to the window's compositor picture. While the window is shown it is the live
++// picture; xfwm4 throws it away at a minimize, but the named pixmap keeps the last one.
++// False if the window is not shown, or not composited (a full-screen game drawn to the screen).
++bool GroupMenuItem::keepPicture()
++{
++#ifdef ENABLE_X11
++	if (!GDK_IS_X11_DISPLAY(Plugin::mDisplay))
++		return false;
++	Display* dpy = gdk_x11_display_get_xdisplay(Plugin::mDisplay);
++	Window xid = xfw_window_x11_get_xid(mGroupWindow->mXfwWindow);
++	Window frame = xid, root, parent, child, *kids;
++	unsigned int n;
++	XWindowAttributes fa, ca;
++	int cx, cy;
++	Pixmap pix = 0;
++	gdk_x11_display_error_trap_push(Plugin::mDisplay);
++	while (XQueryTree(dpy, frame, &root, &parent, &kids, &n))
++	{
++		if (kids)
++			XFree(kids);
++		if (parent == root || parent == 0) // the frame xfwm4 put the window in
++		{
++			if (XGetWindowAttributes(dpy, frame, &fa) && fa.map_state == IsViewable
++				&& XGetWindowAttributes(dpy, xid, &ca)
++				&& XTranslateCoordinates(dpy, xid, frame, 0, 0, &cx, &cy, &child))
++				pix = XCompositeNameWindowPixmap(dpy, frame);
++			break;
++		}
++		frame = parent;
++	}
++	if (gdk_x11_display_error_trap_pop(Plugin::mDisplay) || !pix)
++		return false;
++	if (mKeptPixmap)
++		XFreePixmap(dpy, mKeptPixmap);
++	mKeptPixmap = pix;
++	mKeptVisual = fa.visual;
++	const int kept[6] = {fa.width, fa.height, cx, cy, ca.width, ca.height};
++	for (int i = 0; i < 6; i++)
++		mKept[i] = kept[i];
++	return true;
++#else
++	return false;
++#endif
++}
++
++#ifdef ENABLE_X11
++// Win11: the kept picture shrunk on the graphics chip, in halves (one big step breaks text up):
++// about 5 ms where reading the whole window takes about 40, so previews can stay live.
++static cairo_surface_t* shrinkKept(Display* dpy, Pixmap pix, Visual* visual, const int* k, int tw, int th)
++{
++	cairo_surface_t* cur = cairo_xlib_surface_create(dpy, pix, visual, k[0], k[1]);
++	int x = k[2], y = k[3], w = k[4], h = k[5];
++	while (w != tw || h != th)
++	{
++		bool halve = w > 2 * tw;
++		int dw = halve ? MAX(1, w / 2) : tw, dh = halve ? MAX(1, h / 2) : th;
++		cairo_surface_t* dst = cairo_surface_create_similar(cur, CAIRO_CONTENT_COLOR_ALPHA, dw, dh);
++		cairo_t* cr = cairo_create(dst);
++		cairo_scale(cr, (double)dw / w, (double)dh / h);
++		cairo_set_source_surface(cr, cur, -x, -y);
++		cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR);
++		cairo_paint(cr);
++		cairo_destroy(cr);
++		cairo_surface_destroy(cur);
++		cur = dst;
++		x = y = 0;
++		w = dw;
++		h = dh;
++	}
++	cairo_surface_t* img = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, tw, th); // in our own memory
++	cairo_t* cr = cairo_create(img);
++	cairo_set_source_surface(cr, cur, -x, -y);
++	cairo_paint(cr);
++	cairo_destroy(cr);
++	cairo_surface_destroy(cur);
++	return img;
++}
++#endif
++
+ void GroupMenuItem::updatePreview()
+ {
++#ifdef ENABLE_X11
++	// Win11: draw from the kept picture: fast enough to refresh live, and still there once minimized
++	if ((mGroupWindow->getState(XFW_WINDOW_STATE_MINIMIZED) || keepPicture()) && mKeptPixmap)
++	{
++		double scale = 0.125;
++		if (Settings::previewScale)
++			scale = Settings::previewScale;
++		gint sf = gtk_widget_get_scale_factor(GTK_WIDGET(mPreview));
++		int tw = MAX(1, (int)(mKept[4] * scale * sf)), th = MAX(1, (int)(mKept[5] * scale * sf));
++		gdk_x11_display_error_trap_push(Plugin::mDisplay);
++		cairo_surface_t* img = shrinkKept(gdk_x11_display_get_xdisplay(Plugin::mDisplay), mKeptPixmap,
++			(Visual*)mKeptVisual, mKept, tw, th);
++		gdk_x11_display_error_trap_pop_ignored(Plugin::mDisplay);
++		cairo_surface_set_device_scale(img, sf, sf);
++		gtk_image_set_from_surface(mPreview, img);
++		cairo_surface_destroy(img);
++		return;
++	}
++#endif
+ 	if (mGroupWindow->getState(XFW_WINDOW_STATE_MINIMIZED))
+ 		return; // minimized windows never need a new thumbnail
+ 
+--- a/src/GroupMenuItem.hpp
++++ b/src/GroupMenuItem.hpp
+@@ -49,6 +49,12 @@
+ 	GtkImage* mPreview;
+ 
+ 	Help::Gtk::Timeout mPreviewTimeout;
++
++	// Win11: the window's compositor picture (an X Pixmap), kept so a minimized window still has one
++	bool keepPicture();
++	unsigned long mKeptPixmap = 0;
++	void* mKeptVisual = nullptr;
++	int mKept[6] = {}; // frame width, height; window x, y, width, height in the frame
+ };
+ 
+ #endif // GROUP_MENU_ITEM_HPP
+--- a/src/GroupWindow.cpp
++++ b/src/GroupWindow.cpp
+@@ -49,6 +49,13 @@
+ 		G_CALLBACK(+[](XfwWindow* window, XfwWindowState changed_mask,
+ 						XfwWindowState new_state, GroupWindow* me) {
+ 			me->updateState();
++			me->mGroupMenuItem->keepPicture(); // Win11: shown again (unminimized) means a new picture
++		}),
++		this);
++
++	g_signal_connect(G_OBJECT(mXfwWindow), "geometry-changed",
++		G_CALLBACK(+[](XfwWindow* window, GroupWindow* me) {
++			me->mGroupMenuItem->keepPicture(); // Win11: so does a resize
+ 		}),
+ 		this);
+ 
+@@ -124,6 +131,7 @@
+ 
+ void GroupWindow::onActivate()
+ {
++	mGroupMenuItem->keepPicture(); // Win11: current before a minimize from the taskbar
+ 	gtk_widget_queue_draw(GTK_WIDGET(mGroupMenuItem->mItem));
+ 	mGroupMenuItem->updateLabel();
+ 
+--- a/src/Plugin.cpp
++++ b/src/Plugin.cpp
+@@ -120,6 +120,8 @@
+ 			SettingsDialog::popup();
+ 		else if (g_strcmp0(name, "about") == 0)
+ 			aboutDialog();
++		else if ((g_strcmp0(name, "pin") == 0 || g_strcmp0(name, "unpin") == 0) && value != nullptr && G_VALUE_HOLDS_STRING(value))
++			Dock::setPinned(g_value_get_string(value), g_strcmp0(name, "pin") == 0);
+ 	}
+ 
+ } // namespace Plugin

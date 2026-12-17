@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Lock with the Windows 11 sign-in screen (the LightDM greeter) when the
+# screensaver starts after being idle, instead of xfce4-screensaver's own
+# lock dialog (whose locking is turned off, see /lock/enabled).
+# --dry-run only logs what it would do.
+#
+# The session D-Bus outlives a sign-out, so a copy from an earlier login would
+# keep listening and lock a second time. So: on start, end copies from earlier
+# logins, and exit once this login session is gone.
+DRY=${1:-}
+SESSION=${XDG_SESSION_ID:-}
+SIGNAL="type='signal',interface='org.xfce.ScreenSaver',member='ActiveChanged'"
+
+alive() {
+  [[ -z $SESSION ]] && return 0
+  local state
+  state=$(loginctl show-session "$SESSION" -p State --value 2>/dev/null) || return 1
+  [[ $state == active || $state == online ]]
+}
+alive || exit 0
+
+for pid in $(pgrep -u "$UID" -f '^(/usr/bin/)?bash [^ ]*/win11-idle-lock( |$)'); do
+  [[ $pid == "$$" ]] && continue
+  pkill -P "$pid" 2>/dev/null
+  kill "$pid" 2>/dev/null
+done
+
+
+MON=
+trap '[[ -n $MON ]] && kill "$MON" 2>/dev/null' EXIT
+while alive; do
+  exec 3< <(exec dbus-monitor --session "$SIGNAL" 2>/dev/null)
+  MON=$!
+  while :; do
+    if read -r -t 30 -u 3 line; then
+      [[ $line == *"boolean true"* ]] || continue
+      if [[ $DRY == --dry-run ]]; then
+        echo "$(date +%T) screensaver active: would run dm-tool lock"
+        continue
+      fi
+      # fall back to the screensaver's own lock if LightDM refuses
+      dm-tool lock || xfce4-screensaver-command --lock
+    elif (( $? <= 128 )); then
+      break                      # dbus-monitor ended: start it again
+    fi
+    alive || exit 0
+  done
+  kill "$MON" 2>/dev/null
+  exec 3<&-
+  sleep 2
+done

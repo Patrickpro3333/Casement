@@ -1,0 +1,7 @@
+[Unit]
+Description=Sudo for Claude web page (only the phones, over tailscale serve)
+# started by phone-sudo-web.socket on the first visit; exits after 5 minutes without visits
+Requires=phone-sudo-web.socket
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.local/share/xfce-win11/phone-sudo/web.py
