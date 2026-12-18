@@ -30,16 +30,30 @@ The whole install is one command. Here it is step by step, for people who have n
 | Fedora | press the **Super/Windows** key, type *Terminal*, press Enter |
 | Arch, CachyOS, EndeavourOS, Manjaro | open the app menu and start *Terminal* (or *Konsole* on KDE) |
 
-### Step 2: Ubuntu, Lubuntu and Debian only: get `curl`
+### Step 2: make sure you have `curl`
 
-These systems don't always have `curl`, the small tool that downloads the installer. Type this, press Enter, and
-type your password when asked:
+`curl` is the small tool that downloads the installer. Some systems don't have it yet, so run the line for your
+system. If it's already installed, the command just says so and changes nothing. Type your password when asked.
+
+| Your system | Command |
+|---|---|
+| Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS | `sudo apt update && sudo apt install -y curl` |
+| Debian | `sudo apt update && sudo apt install -y curl` (no `sudo`? see *Debian* below) |
+| Fedora | `sudo dnf install -y curl` |
+| Arch, CachyOS, EndeavourOS, Manjaro | `sudo pacman -S --needed curl` |
+
+Copy the line for your system, paste it into the terminal and press Enter:
 
 ```bash
-sudo apt install -y curl
-```
+# Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS, Debian
+sudo apt update && sudo apt install -y curl
 
-Fedora and the Arch family already have it.
+# Fedora
+sudo dnf install -y curl
+
+# Arch, CachyOS, EndeavourOS, Manjaro
+sudo pacman -S --needed curl
+```
 
 ### Step 3: run the installer
 
