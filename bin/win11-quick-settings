@@ -878,7 +878,14 @@ def rgba_window(win):
     visual = screen.get_rgba_visual()
     if visual is not None and screen.is_composited():
         win.set_visual(visual)
-    win.set_app_paintable(True)
+    win.set_app_paintable(True)   # (GTK then skips the CSS background, so it is drawn below)
+
+    def paint_css(w, cr):
+        ctx = w.get_style_context()
+        Gtk.render_background(ctx, cr, 0, 0, w.get_allocated_width(), w.get_allocated_height())
+        Gtk.render_frame(ctx, cr, 0, 0, w.get_allocated_width(), w.get_allocated_height())
+        return False
+    win.connect("draw", paint_css)
 
 
 def sym_pixbuf(name, size, rgba=(1, 1, 1, 1)):
@@ -1671,7 +1678,7 @@ class QuickSettings(Gtk.Application):
         body.pack_start(self.dev_revealer, False, False, 0)
         self.volume_part.append(self.dev_revealer)
         if not self.backlight:
-            self.power_part.append(body)   # nothing in it for battery-only flyouts
+            self.volume_part.append(body)   # nothing in it for the battery panel without a backlight; the volume panel needs it
 
         # battery footer, as in Windows 11; it opens the power settings
         if self.battery:
@@ -3594,9 +3601,14 @@ class QuickSettings(Gtk.Application):
         menu = self.icon_menu(wrapped)
         menu.attach_to_widget(self.start_win, None)
         self.sm_menu_open = True
+        tip = widget is not None and widget.get_has_tooltip()
+        if tip:
+            widget.set_has_tooltip(False)   # its tooltip would draw over the menu's items
 
         def done(*_):
             self.sm_menu_open = False
+            if tip:
+                widget.set_has_tooltip(True)
             GLib.timeout_add(250, self.start_focus_check)
 
         menu.connect("deactivate", done)

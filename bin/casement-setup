@@ -38,7 +38,7 @@ set_ xfwm4 /general/use_compositing bool true
 # here first, so the result is the same whether or not XFCE ever ran, and nothing of XFCE's own is lost
 K=xfce4-keyboard-shortcuts
 for part in commands xfwm4; do
-    xfconf-query -c $K -l | grep -q "^/$part/custom/" && continue
+    grep -q "^/$part/custom/" <<<"$(xfconf-query -c $K -l)" && continue # not a pipe: grep -q exits early and pipefail then fails the check
     xfconf-query -c $K -l -v | grep "^/$part/default/" | while read -r prop value; do
         type=string; [[ $prop == */startup-notify ]] && type=bool
         set_ $K "${prop/\/default\//\/custom\/}" $type "$value"
