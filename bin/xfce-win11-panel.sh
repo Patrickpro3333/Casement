@@ -81,7 +81,7 @@ q /plugins/plugin-25 string systray; q /plugins/plugin-25/icon-size int 24; q /p
 q /plugins/plugin-25/square-icons bool false; arr /plugins/plugin-25/hidden-items string blueman
 ids+=(24 25)
 # battery and brightness: one button drawn by win11-quick-settings (only where there is a battery or a backlight)
-if compgen -G "/sys/class/power_supply/BAT*" >/dev/null || compgen -G "/sys/class/backlight/*" >/dev/null; then
+if grep -qs Battery /sys/class/power_supply/*/type || compgen -G "/sys/class/backlight/*" >/dev/null; then
     q /plugins/plugin-33 string genmon
     q /plugins/plugin-33/command string "cat $HOME/.cache/win11-power/genmon.xml"
     q /plugins/plugin-33/enable-single-row bool true
