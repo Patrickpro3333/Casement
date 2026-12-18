@@ -783,6 +783,31 @@ def power_button_plugin():
     return f"genmon-{m.group(1)}" if m else None
 
 
+def add_power_button_to_panel():
+    """Adds the battery/brightness button (a Generic Monitor, as xfce-win11-panel.sh builds it) to a taskbar
+    made without one, just before the clock, then reloads the panel."""
+    out = run("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids")
+    ids = [i for i in out.split("\n\n", 1)[-1].split()] if "\n\n" in out else []
+    if not ids or "33" in ids or "27" not in ids:   # no panel of ours to put it in
+        return
+    cache = os.path.join(POWER_DIR, "genmon.xml")
+    os.makedirs(POWER_DIR, exist_ok=True)
+    if not os.path.exists(cache):
+        with open(cache, "w") as f:
+            f.write("<txt></txt>")
+    base = "/plugins/plugin-33"
+    for prop, typ, val in (("", "string", "genmon"), ("/command", "string", f"cat {cache}"),
+                           ("/enable-single-row", "bool", "true"), ("/font", "string", "Selawik 10"),
+                           ("/text", "string", ""), ("/update-period", "int", "30000"), ("/use-label", "bool", "false")):
+        run("xfconf-query", "-c", "xfce4-panel", "-p", base + prop, "--create", "-t", typ, "-s", val)
+    ids.insert(ids.index("27"), "33")
+    args = ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n"]
+    for i in ids:
+        args += ["-t", "int", "-s", i]
+    run(*args)
+    spawn("xfce4-panel", "-r")
+
+
 # power modes, as power-profiles-daemon names them; shown only where the system offers them
 POWER_MODES = (("power-saver", "Save Energy", "power-profile-power-saver-symbolic",
                 "Turbo boost off: slower, and the battery lasts longer."),
@@ -878,7 +903,14 @@ def rgba_window(win):
     visual = screen.get_rgba_visual()
     if visual is not None and screen.is_composited():
         win.set_visual(visual)
-    win.set_app_paintable(True)
+    win.set_app_paintable(True)   # (GTK then skips the CSS background, so it is drawn below)
+
+    def paint_css(w, cr):
+        ctx = w.get_style_context()
+        Gtk.render_background(ctx, cr, 0, 0, w.get_allocated_width(), w.get_allocated_height())
+        Gtk.render_frame(ctx, cr, 0, 0, w.get_allocated_width(), w.get_allocated_height())
+        return False
+    win.connect("draw", paint_css)
 
 
 def sym_pixbuf(name, size, rgba=(1, 1, 1, 1)):
@@ -915,7 +947,7 @@ def scope_app(scope):
 def app_index():
     global APP_INDEX
     if APP_INDEX is None:
-        exact, loose = {}, {}
+        exact, loose, by_exe = {}, {}, {}
         apps = sorted((a for a in Gio.AppInfo.get_all() if isinstance(a, Gio.DesktopAppInfo) and a.get_id()),
                       key=lambda a: not a.should_show())  # shown apps win over hidden helpers
         for a in apps:
@@ -927,9 +959,12 @@ def app_index():
                 score = 2 if wm in (stem, stem.rsplit(".", 1)[-1]) else 1 if wm == exe else 0
                 if wm not in exact or score > exact[wm][1]:
                     exact[wm] = (did, score)
-            for key in (stem, stem.rsplit(".", 1)[-1], exe):
-                if key:
-                    loose.setdefault(key, did)
+            for key in (stem, stem.rsplit(".", 1)[-1]):
+                loose.setdefault(key, did)
+            if exe:
+                by_exe.setdefault(exe, did)   # only after every app's own name was taken: Thunar's Bulk Rename also runs "thunar"
+        for k, did in by_exe.items():
+            loose.setdefault(k, did)
         APP_INDEX = {k: v[0] for k, v in exact.items()}, loose
     return APP_INDEX
 
@@ -1335,6 +1370,9 @@ class QuickSettings(Gtk.Application):
         self.closing = False
         self.tray = self.add_tray("win11-quick-settings", "Volume", ("Sound settings", ["pavucontrol"]))
         self.tray.connect("scroll-event", self.on_tray_scroll)
+        # clipboard history (Win+V) gets its own taskbar icon, in the Windows 11 style
+        self.clip_tray = self.add_tray("win11-clipboard", "Clipboard history", ("Open clipboard history", [os.path.expanduser("~/.local/bin/win11"), "--clipboard"]),
+                                       os.path.expanduser("~/.local/share/icons/win11-clipboard.svg"), self.toggle_clipboard)
         # battery and brightness: one taskbar button (see write_power_button) and their own flyout
         self.mode = "volume"
         self.button_pending = False
@@ -1348,6 +1386,8 @@ class QuickSettings(Gtk.Application):
             self.profiles.connect("g-properties-changed", lambda *_: self.on_mode_changed())
         if self.battery:
             self.battery.connect("g-properties-changed", lambda *_: self.refresh_battery())
+        if self.battery or self.backlight:
+            add_power_button_to_panel()   # the taskbar was built before this machine showed a battery or backlight
         self.refresh_tray()
         self.refresh_battery()
         self.refresh_brightness()
@@ -1422,12 +1462,14 @@ class QuickSettings(Gtk.Application):
             run(*cmd)
         return True
 
-    def add_tray(self, name, title, settings):
+    def add_tray(self, name, title, settings, icon_file=None, on_click=None):
         before = set(Gtk.Window.list_toplevels())
         icon = Gtk.StatusIcon(visible=False)   # named before it docks, or the tray can't order it
         icon.set_name(name)
         icon.set_title(title)
-        icon.connect("activate", lambda *_: self.toggle())
+        if icon_file and os.path.exists(icon_file):
+            icon.set_from_file(icon_file)
+        icon.connect("activate", lambda *_: (on_click or self.toggle)())
         icon.connect("popup-menu", self.on_tray_menu, settings)
         # the icon's own small window in the tray: a light square under the pointer, as in Windows
         for plug in set(Gtk.Window.list_toplevels()) - before:
@@ -1671,7 +1713,7 @@ class QuickSettings(Gtk.Application):
         body.pack_start(self.dev_revealer, False, False, 0)
         self.volume_part.append(self.dev_revealer)
         if not self.backlight:
-            self.power_part.append(body)   # nothing in it for battery-only flyouts
+            self.volume_part.append(body)   # nothing in it for the battery panel without a backlight; the volume panel needs it
 
         # battery footer, as in Windows 11; it opens the power settings
         if self.battery:
@@ -3594,9 +3636,14 @@ class QuickSettings(Gtk.Application):
         menu = self.icon_menu(wrapped)
         menu.attach_to_widget(self.start_win, None)
         self.sm_menu_open = True
+        tip = widget is not None and widget.get_has_tooltip()
+        if tip:
+            widget.set_has_tooltip(False)   # its tooltip would draw over the menu's items
 
         def done(*_):
             self.sm_menu_open = False
+            if tip:
+                widget.set_has_tooltip(True)
             GLib.timeout_add(250, self.start_focus_check)
 
         menu.connect("deactivate", done)
@@ -3678,6 +3725,11 @@ class QuickSettings(Gtk.Application):
         head.set_margin_end(10)
         head.set_margin_top(12)
         head.set_margin_bottom(8)
+        icon = os.path.expanduser("~/.local/share/icons/win11-clipboard.svg")
+        try:
+            head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(icon, 20, 20)), False, False, 0)
+        except GLib.Error:   # icon file not installed yet: no icon rather than a broken one
+            pass
         head.pack_start(css_class(Gtk.Label(label="Clipboard", xalign=0), "cb-title"), True, True, 0)
         clear = css_class(Gtk.Button(label="Clear all"), "cb-clear")
         clear.set_can_focus(False)
