@@ -922,7 +922,7 @@ def scope_app(scope):
 def app_index():
     global APP_INDEX
     if APP_INDEX is None:
-        exact, loose = {}, {}
+        exact, loose, by_exe = {}, {}, {}
         apps = sorted((a for a in Gio.AppInfo.get_all() if isinstance(a, Gio.DesktopAppInfo) and a.get_id()),
                       key=lambda a: not a.should_show())  # shown apps win over hidden helpers
         for a in apps:
@@ -934,9 +934,12 @@ def app_index():
                 score = 2 if wm in (stem, stem.rsplit(".", 1)[-1]) else 1 if wm == exe else 0
                 if wm not in exact or score > exact[wm][1]:
                     exact[wm] = (did, score)
-            for key in (stem, stem.rsplit(".", 1)[-1], exe):
-                if key:
-                    loose.setdefault(key, did)
+            for key in (stem, stem.rsplit(".", 1)[-1]):
+                loose.setdefault(key, did)
+            if exe:
+                by_exe.setdefault(exe, did)   # only after every app's own name was taken: Thunar's Bulk Rename also runs "thunar"
+        for k, did in by_exe.items():
+            loose.setdefault(k, did)
         APP_INDEX = {k: v[0] for k, v in exact.items()}, loose
     return APP_INDEX
 
