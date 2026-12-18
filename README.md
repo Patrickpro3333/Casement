@@ -146,6 +146,92 @@ Your previous XFCE and LXQt settings are saved first, and uninstalling puts them
 
 Casement runs on X11. Wayland-only setups still get the "Casement" choice at sign-in, which starts an X11 session.
 
+## Set up on your Linux, step by step
+
+The installer picks the right packages for your system by itself. What differs is how you get to a terminal,
+what to do before you run it, and how you start Casement afterwards. Find your system below.
+
+> **Tested:** Arch Linux with LXQt, and Ubuntu 24.04 with LXQt. CachyOS with XFCE is the daily system.
+> Debian, Fedora, Linux Mint, Pop!_OS, Manjaro and EndeavourOS are supported by the installer but I haven't
+> run each of them myself. If one of them fails, open an issue and paste the last lines of the output.
+
+### Arch, CachyOS, EndeavourOS, Manjaro
+
+1. Open a terminal, and bring the system up to date first so the packages match:
+   ```bash
+   sudo pacman -Syu
+   ```
+2. Run the installer (`curl` is already there):
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+   ```
+3. Say **yes** to *Taskbar extras*. On *Windows-style sign-in screen* the Arch family is the only one that is
+   offered it; answer **no** unless you want it to replace your login screen (it switches you to LightDM).
+4. Sign out. Pick **Casement** as the session (see the table in Step 7), then sign in.
+
+If a package such as `xfce4-docklike-plugin` or `power-profiles-daemon` isn't found, the installer skips it and
+carries on; the taskbar then uses plain launchers. The list of packages is at the top of `install.sh`.
+
+### Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS
+
+1. Open a terminal (**Ctrl+Alt+T**), update, and install `curl`:
+   ```bash
+   sudo apt update && sudo apt install -y curl
+   ```
+2. Run the installer:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+   ```
+3. Say **yes** to *Taskbar extras*. Where XFCE is older than 4.20 the installer skips them by itself.
+4. Sign out. On Ubuntu (GNOME) click your name, then the **gear**, then choose **Casement**. On Kubuntu use the
+   *Session* list at the bottom left. On **Lubuntu** just sign in again: Casement goes into LXQt itself.
+
+### Debian
+
+1. Log in as your normal user, not root. Debian doesn't always install `sudo` or `curl`; as root, run once:
+   ```bash
+   apt update && apt install -y sudo curl
+   usermod -aG sudo YOUR_USERNAME
+   ```
+   Then log out and back in so the `sudo` group takes effect.
+2. As your normal user, run the installer:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+   ```
+3. Sign out and pick **Casement** in the *Session* menu of your sign-in screen.
+
+### Fedora (Workstation, KDE and other spins)
+
+1. Open **Terminal** and update:
+   ```bash
+   sudo dnf upgrade --refresh -y
+   ```
+2. Run the installer (`curl` is already there):
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+   ```
+3. Say **yes** to *Taskbar extras*; they need the `-devel` packages, which the installer fetches (about 200 MB).
+4. Sign out. On Fedora Workstation (GNOME) click your name, then the **gear**, then **Casement**. On the KDE spin
+   pick **Casement** in the *Session* list at the bottom left.
+
+### Already on XFCE or LXQt
+
+Run the same command from the Casement install step above. It restyles your desktop in place and saves your old
+settings first. You don't have to pick another session: sign out and back in is enough.
+
+### Other systems (openSUSE, NixOS, Void, Alpine, Gentoo …)
+
+Not supported yet. The installer stops with a message instead of changing anything. If you want one of these
+added, open an issue and say which system you use.
+
+### After the install, on every system
+
+- **Check it worked:** sign in to the *Casement* session. You should see the Windows 11 taskbar. Press the
+  **Win** key for the Start menu.
+- **Something looks plain or missing:** open a terminal and run `~/.local/bin/casement-setup`.
+- **Laptop:** the battery and brightness button appears next to the clock on its own.
+- **Go back:** run the install command again with `| bash -s -- --uninstall` (see *Update or remove*).
+
 ## What it does
 
 **Taskbar and Start menu** (`bin/win11-quick-settings`, one Python/GTK program that runs in the background)
