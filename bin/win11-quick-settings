@@ -1370,6 +1370,9 @@ class QuickSettings(Gtk.Application):
         self.closing = False
         self.tray = self.add_tray("win11-quick-settings", "Volume", ("Sound settings", ["pavucontrol"]))
         self.tray.connect("scroll-event", self.on_tray_scroll)
+        # clipboard history (Win+V) gets its own taskbar icon, in the Windows 11 style
+        self.clip_tray = self.add_tray("win11-clipboard", "Clipboard history", ("Open clipboard history", [os.path.expanduser("~/.local/bin/win11"), "--clipboard"]),
+                                       os.path.expanduser("~/.local/share/icons/win11-clipboard.svg"), self.toggle_clipboard)
         # battery and brightness: one taskbar button (see write_power_button) and their own flyout
         self.mode = "volume"
         self.button_pending = False
@@ -1459,12 +1462,14 @@ class QuickSettings(Gtk.Application):
             run(*cmd)
         return True
 
-    def add_tray(self, name, title, settings):
+    def add_tray(self, name, title, settings, icon_file=None, on_click=None):
         before = set(Gtk.Window.list_toplevels())
         icon = Gtk.StatusIcon(visible=False)   # named before it docks, or the tray can't order it
         icon.set_name(name)
         icon.set_title(title)
-        icon.connect("activate", lambda *_: self.toggle())
+        if icon_file and os.path.exists(icon_file):
+            icon.set_from_file(icon_file)
+        icon.connect("activate", lambda *_: (on_click or self.toggle)())
         icon.connect("popup-menu", self.on_tray_menu, settings)
         # the icon's own small window in the tray: a light square under the pointer, as in Windows
         for plug in set(Gtk.Window.list_toplevels()) - before:
