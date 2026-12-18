@@ -1,15 +1,25 @@
 # Casement
 
-**Linux that looks and works like Windows 11.**
+**Make Linux look and work like Windows 11.**
 
-Casement turns a Linux desktop into a close match for Windows 11: the taskbar, Start menu, quick settings,
-Alt+Tab, Task View, sign-in screen and a start-up with no black screens. It is not a theme pack, most of it is
-new code. You keep your current system; Casement is added as a choice on the sign-in screen.
-
-Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
+Casement gives your Linux computer the Windows 11 taskbar, Start menu, quick settings, Alt+Tab and Task View,
+plus a Windows-style sign-in screen. Your own system stays as it is: after the install, "Casement" shows up as a
+choice on the sign-in screen, and you can remove it any time.
 
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
+
+## Quick start
+
+1. **Open a terminal** (a window where you type commands). On most systems press **Ctrl+Alt+T**.
+2. **Copy this line, paste it, press Enter** (paste with **Ctrl+Shift+V**):
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+   ```
+3. **Sign out, then sign in again** and choose **Casement** (see [First sign-in](#first-sign-in)).
+
+It takes 5 to 15 minutes. If the line says `curl: command not found`, or you'd like every step explained, use the
+guide below.
 
 **On this page:** [Install](#install) · [First sign-in](#first-sign-in) · [Shortcuts](#keyboard-shortcuts) ·
 [Problems](#if-something-is-wrong) · [Update or remove](#update-or-remove) · [What it does](#what-it-does) ·
@@ -17,42 +27,46 @@ Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
 
 ## Install
 
-It takes about **5 to 15 minutes**. You only copy and paste commands into a terminal.
+### Step 1: open a terminal
 
-### 1. Find your system
-
-| Your system | Open a terminal |
+| Your system | How to open a terminal |
 |---|---|
 | Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS, Debian | press **Ctrl+Alt+T**, or search the app menu for *Terminal* (Lubuntu: *QTerminal*) |
-| Fedora | press the **Super/Windows** key, type *Terminal*, press Enter |
-| Arch, CachyOS, EndeavourOS, Manjaro | start *Terminal* from the app menu (*Konsole* on KDE) |
+| Fedora | press the **Windows (Super)** key, type *Terminal*, press Enter |
+| Arch, CachyOS, EndeavourOS, Manjaro | open *Terminal* from the app menu (*Konsole* on KDE) |
 
-Your current desktop can be XFCE, LXQt, GNOME, KDE or anything else. Other systems (openSUSE, NixOS, Void,
-Alpine, Gentoo …) aren't supported yet: the installer stops with a message and changes nothing.
+Not on the list (openSUSE, NixOS, Void, Alpine, Gentoo …)? Casement doesn't support it yet. The installer stops
+with a message and changes nothing.
 
-> **Tested:** Arch Linux with LXQt, and Ubuntu 24.04 with LXQt. CachyOS with XFCE is the daily system. The
-> other systems above are supported by the installer but I haven't run each one myself. If one fails, open an
-> issue and paste the last lines of the output.
+### Step 2: get your system ready
 
-### 2. Get ready (one command, once)
+Copy the block for your system, paste it into the terminal and press **Enter**. If it asks for your password,
+type it and press Enter. **Nothing shows while you type**, not even dots. That is normal.
 
-Paste the line for your system and press **Enter**. Type your password when asked: **nothing appears while you
-type**, not even dots, and that's normal on Linux. Paste in a terminal with **Ctrl+Shift+V** (Ctrl+V doesn't
-work in most terminals).
+**Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS**
+```bash
+sudo apt update && sudo apt install -y curl
+```
 
-| Your system | Command |
-|---|---|
-| Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS | `sudo apt update && sudo apt install -y curl` |
-| Debian | `su -c "apt update && apt install -y sudo curl"` then `su -c "usermod -aG sudo $USER"`, then **log out and back in** |
-| Fedora | `sudo dnf upgrade --refresh -y` |
-| Arch, CachyOS, EndeavourOS, Manjaro | `sudo pacman -Syu` |
+**Fedora**
+```bash
+sudo dnf upgrade --refresh -y
+```
 
-This installs `curl` (the tool that downloads the installer) and brings the system up to date. Fedora and the
-Arch family already have `curl`.
+**Arch, CachyOS, EndeavourOS, Manjaro**
+```bash
+sudo pacman -Syu
+```
 
-### 3. Run the installer
+**Debian** (it often has no `sudo` yet; this adds it. You need the *root* password you set during the install)
+```bash
+su -c "apt update && apt install -y sudo curl && usermod -aG sudo $USER"
+```
+Then **log out and log back in**, and continue.
 
-Run it as yourself: **don't put `sudo` in front**.
+### Step 3: run the installer
+
+Copy this line, paste it and press **Enter**. Don't put `sudo` in front.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
@@ -65,42 +79,46 @@ wget -qO- https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install
 ```
 </details>
 
-It asks up to two questions. Press **Enter** to take the suggested answer:
+It asks up to two questions. **Just press Enter** to take the suggested answer:
 
-1. **Taskbar extras?** (suggested: yes) Live window previews, End Task and "Pin to taskbar". They are built from
-   source and need XFCE 4.20 or newer; older systems skip this by themselves.
-2. **Windows-style sign-in screen?** (suggested: **no**) Only asked on the Arch family. It *replaces* your login
-   screen and switches you to LightDM.
+- *Taskbar extras?* Suggested **yes**. Adds window previews and End Task.
+- *Windows-style sign-in screen?* Suggested **no**. Only asked on Arch-type systems. It replaces your login screen.
 
-When you see **== Done**, it's finished. To look first without changing anything, add `| bash -s -- --dry-run`.
+Wait until you see **== Done**. To see what it would do first, without changing anything, add
+`| bash -s -- --dry-run` at the end of the line.
 
 ### First sign-in
 
 Open your menu and **sign out** (also called *log out*). Then:
 
-| You ran it from | On the sign-in screen |
+| You installed from | On the sign-in screen |
 |---|---|
 | **XFCE** or **LXQt** (Lubuntu) | just sign in again |
 | **GNOME** (Ubuntu, Fedora) | click your name, then the **gear** at the bottom right, choose **Casement**, sign in |
-| **KDE Plasma** (Kubuntu, Fedora KDE) | choose **Casement** in the *Session* list at the bottom left, sign in |
-| anything else | look for a *Session* menu, often a small icon in a corner, choose **Casement** |
+| **KDE Plasma** (Kubuntu, Fedora KDE) | pick **Casement** in the *Session* list at the bottom left, sign in |
+| anything else | look for a *Session* menu (often a small icon in a corner) and pick **Casement** |
 
-Give it a few seconds the first time: Casement finishes the look and restarts the taskbar once. Then press the
-**Win** key: the Start menu opens. On a laptop, the battery and brightness button sits next to the clock.
-
-Casement runs on X11. Wayland-only setups still get the "Casement" choice, which starts an X11 session.
+The first time, wait a few seconds while it finishes setting up. Then press the **Windows key**: the Start menu
+opens. On a laptop, the battery and brightness button sits next to the clock.
 
 ### What you get
 
-- **Look:** Fluent dark theme, Win11 icons, We10XOS cursor (30 px), Selawik font and the wallpaper. LXQt's Qt apps
-  get a matching dark palette. These are downloaded from their authors' GitHub pages during the install.
-- **Taskbar:** Start, Search, Task View, app buttons, tray, battery and brightness, clock, show-desktop, all
-  left-aligned.
-- **Start menu:** Pinned apps, All apps, search and Recommended (your most-opened apps).
-- **Quick settings:** volume, brightness, battery and power mode.
-- **Windows shortcuts** (below).
+- **A Windows 11 look:** dark theme, icons, cursor, font and wallpaper.
+- **A taskbar** on the left with Start, Search, Task View, your apps, the tray, the clock and show-desktop.
+- **A Start menu** with pinned apps, all apps, search and your most-used apps.
+- **Quick settings** for volume, brightness, battery and power mode.
+- **Windows shortcuts**, listed below.
 
-Your previous XFCE and LXQt settings are saved first, and uninstalling puts them back.
+Your old settings are saved first, and removing Casement puts them back.
+
+<details><summary>Technical notes</summary>
+
+- Casement runs on X11. On a Wayland-only system you still get the "Casement" choice; it starts an X11 session.
+- The theme, icons, cursors and font are downloaded from their authors' GitHub pages during the install.
+- Built and used daily on CachyOS with XFCE 4.20. The installer is tested on Arch Linux with LXQt and Ubuntu
+  24.04 with LXQt. Debian, Fedora, Linux Mint, Pop!_OS, Manjaro and EndeavourOS are supported but I haven't run
+  each one myself. If one fails, open an issue and paste the last lines of the output.
+</details>
 
 ## Keyboard shortcuts
 
@@ -123,12 +141,12 @@ Your previous XFCE and LXQt settings are saved first, and uninstalling puts them
 |---|---|
 | The look or taskbar is missing or plain | open a terminal in the Casement desktop and run `~/.local/bin/casement-setup`; it applies everything again |
 | A package wasn't found (for example `xfce4-docklike-plugin`) | the installer skips it and goes on; the taskbar then uses plain launchers. The package lists are at the top of `install.sh` |
-| The installer says your system isn't supported | see the list in *Find your system*; open an issue and say which system you use |
+| The installer says your system isn't supported | see the note under *Step 1*; open an issue and say which system you use |
 | You want your old desktop back | *Update or remove*, below |
 
 ## Update or remove
 
-- **Update:** run the install command from step 3 again.
+- **Update:** run the install command from *Step 3* again.
 - **Remove:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --uninstall
