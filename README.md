@@ -2,63 +2,57 @@
 
 **Linux that looks and works like Windows 11.**
 
-Casement turns an XFCE desktop into a close match for Windows 11, in how it looks and in how it behaves. It is
-not a theme pack: most of it is new code. That code covers the Start menu, the quick settings, Alt+Tab,
-Task View, the sign-in screen and a boot sequence with no black screens.
+Casement turns a Linux desktop into a close match for Windows 11: the taskbar, Start menu, quick settings,
+Alt+Tab, Task View, sign-in screen and a start-up with no black screens. It is not a theme pack, most of it is
+new code. You keep your current system; Casement is added as a choice on the sign-in screen.
 
 Built and used daily on **CachyOS** (Arch-based) with **XFCE 4.20 on X11**.
 
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
 
+**On this page:** [Install](#install) · [First sign-in](#first-sign-in) · [Shortcuts](#keyboard-shortcuts) ·
+[Problems](#if-something-is-wrong) · [Update or remove](#update-or-remove) · [What it does](#what-it-does) ·
+[For developers](#for-developers)
+
 ## Install
 
-**Works on:**
-- Arch, CachyOS, EndeavourOS and Manjaro;
-- Ubuntu and its flavours (Lubuntu, Xubuntu, Kubuntu …) and Debian;
-- Fedora.
+It takes about **5 to 15 minutes**. You only copy and paste commands into a terminal.
 
-Your current desktop can be XFCE, LXQt, GNOME, KDE or anything else.
+### 1. Find your system
 
-The whole install is one command. Here it is step by step, for people who have never used a terminal.
-
-### Step 1: open a terminal
-
-| System | How |
+| Your system | Open a terminal |
 |---|---|
-| Ubuntu, Lubuntu, Xubuntu, Debian | press **Ctrl+Alt+T**, or open the app menu and search for *Terminal* (on Lubuntu: *QTerminal*) |
+| Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS, Debian | press **Ctrl+Alt+T**, or search the app menu for *Terminal* (Lubuntu: *QTerminal*) |
 | Fedora | press the **Super/Windows** key, type *Terminal*, press Enter |
-| Arch, CachyOS, EndeavourOS, Manjaro | open the app menu and start *Terminal* (or *Konsole* on KDE) |
+| Arch, CachyOS, EndeavourOS, Manjaro | start *Terminal* from the app menu (*Konsole* on KDE) |
 
-### Step 2: make sure you have `curl`
+Your current desktop can be XFCE, LXQt, GNOME, KDE or anything else. Other systems (openSUSE, NixOS, Void,
+Alpine, Gentoo …) aren't supported yet: the installer stops with a message and changes nothing.
 
-`curl` is the small tool that downloads the installer. Some systems don't have it yet, so run the line for your
-system. If it's already installed, the command just says so and changes nothing. Type your password when asked.
+> **Tested:** Arch Linux with LXQt, and Ubuntu 24.04 with LXQt. CachyOS with XFCE is the daily system. The
+> other systems above are supported by the installer but I haven't run each one myself. If one fails, open an
+> issue and paste the last lines of the output.
+
+### 2. Get ready (one command, once)
+
+Paste the line for your system and press **Enter**. Type your password when asked: **nothing appears while you
+type**, not even dots, and that's normal on Linux. Paste in a terminal with **Ctrl+Shift+V** (Ctrl+V doesn't
+work in most terminals).
 
 | Your system | Command |
 |---|---|
 | Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS | `sudo apt update && sudo apt install -y curl` |
-| Debian | `sudo apt update && sudo apt install -y curl` (no `sudo`? see *Debian* below) |
-| Fedora | `sudo dnf install -y curl` |
-| Arch, CachyOS, EndeavourOS, Manjaro | `sudo pacman -S --needed curl` |
+| Debian | `su -c "apt update && apt install -y sudo curl"` then `su -c "usermod -aG sudo $USER"`, then **log out and back in** |
+| Fedora | `sudo dnf upgrade --refresh -y` |
+| Arch, CachyOS, EndeavourOS, Manjaro | `sudo pacman -Syu` |
 
-Copy the line for your system, paste it into the terminal and press Enter:
+This installs `curl` (the tool that downloads the installer) and brings the system up to date. Fedora and the
+Arch family already have `curl`.
 
-```bash
-# Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS, Debian
-sudo apt update && sudo apt install -y curl
+### 3. Run the installer
 
-# Fedora
-sudo dnf install -y curl
-
-# Arch, CachyOS, EndeavourOS, Manjaro
-sudo pacman -S --needed curl
-```
-
-### Step 3: run the installer
-
-Copy this line, paste it into the terminal and press **Enter**. Use **Ctrl+Shift+V** to paste: Ctrl+V doesn't
-work in most terminals.
+Run it as yourself: **don't put `sudo` in front**.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
@@ -71,68 +65,44 @@ wget -qO- https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install
 ```
 </details>
 
-Run it as yourself. Don't put `sudo` in front.
+It asks up to two questions. Press **Enter** to take the suggested answer:
 
-### Step 4: answer two questions
+1. **Taskbar extras?** (suggested: yes) Live window previews, End Task and "Pin to taskbar". They are built from
+   source and need XFCE 4.20 or newer; older systems skip this by themselves.
+2. **Windows-style sign-in screen?** (suggested: **no**) Only asked on the Arch family. It *replaces* your login
+   screen and switches you to LightDM.
 
-Press **Enter** to take the suggested answer.
+When you see **== Done**, it's finished. To look first without changing anything, add `| bash -s -- --dry-run`.
 
-1. **Taskbar extras?** (suggested: yes) Live window previews, End Task, and "Pin to taskbar" from the Start menu.
-   They're built from source and need XFCE 4.20 or newer; older systems skip this by themselves.
-2. **Windows-style sign-in screen?** (suggested: no) Only asked on Arch-based systems. It *replaces* your login
-   screen.
-
-### Step 5: type your password
-
-When it asks for your password, type it and press Enter. **Nothing appears while you type**, not even dots;
-that's normal on Linux.
-
-### Step 6: wait
-
-It installs the XFCE parts and downloads the theme, icons, cursors and font. This takes about **5 to 15 minutes**,
-depending on your internet. It's finished when you see **== Done**.
-
-### Step 7: sign out and back in
+### First sign-in
 
 Open your menu and **sign out** (also called *log out*). Then:
 
-| You ran it from | What to do on the sign-in screen |
+| You ran it from | On the sign-in screen |
 |---|---|
-| **XFCE** | just sign in again |
-| **LXQt** (Lubuntu) | just sign in again |
+| **XFCE** or **LXQt** (Lubuntu) | just sign in again |
 | **GNOME** (Ubuntu, Fedora) | click your name, then the **gear** at the bottom right, choose **Casement**, sign in |
 | **KDE Plasma** (Kubuntu, Fedora KDE) | choose **Casement** in the *Session* list at the bottom left, sign in |
-| other sign-in screens | look for a *Session* menu, often a small icon in a corner, choose **Casement** |
+| anything else | look for a *Session* menu, often a small icon in a corner, choose **Casement** |
 
-At the first sign-in, give it a few seconds: Casement finishes setting up the look and restarts the taskbar
-once. **That's it.**
+Give it a few seconds the first time: Casement finishes the look and restarts the taskbar once. Then press the
+**Win** key: the Start menu opens. On a laptop, the battery and brightness button sits next to the clock.
 
-### If something didn't change
+Casement runs on X11. Wayland-only setups still get the "Casement" choice, which starts an X11 session.
 
-- **The look or the taskbar is missing:** open a terminal in the Casement desktop and run
-  `~/.local/bin/casement-setup`. It applies everything again.
-- **You want your old desktop back:** see *Update or remove* below.
-- **Preview first:** add `| bash -s -- --dry-run` to the command in Step 3 to see every step without changing
-  anything.
+### What you get
 
-### The look is applied automatically
-
-There is nothing to set up yourself. The installer, or your first sign-in afterwards, applies:
-
-- **Theme**: Fluent dark for windows and apps, and LXQt's Qt apps get a matching dark palette.
-- **Icons**: Win11. **Cursor**: We10XOS at 30 px. **Font**: Selawik.
-- **Taskbar**: Start, Search, Task View, app buttons, tray, battery and brightness, clock and show-desktop,
+- **Look:** Fluent dark theme, Win11 icons, We10XOS cursor (30 px), Selawik font and the wallpaper. LXQt's Qt apps
+  get a matching dark palette. These are downloaded from their authors' GitHub pages during the install.
+- **Taskbar:** Start, Search, Task View, app buttons, tray, battery and brightness, clock, show-desktop, all
   left-aligned.
-- **Start menu**: Pinned apps, All apps, search, and Recommended (your most-opened apps).
-- **Quick settings**: volume, brightness, battery and power mode.
-- **Windows shortcuts** (see below).
-- **Wallpaper**.
-
-The theme, icons, cursors and font are downloaded from their authors' GitHub pages during the install.
+- **Start menu:** Pinned apps, All apps, search and Recommended (your most-opened apps).
+- **Quick settings:** volume, brightness, battery and power mode.
+- **Windows shortcuts** (below).
 
 Your previous XFCE and LXQt settings are saved first, and uninstalling puts them back.
 
-### Keyboard shortcuts
+## Keyboard shortcuts
 
 | Keys | Does |
 |---|---|
@@ -147,104 +117,24 @@ Your previous XFCE and LXQt settings are saved first, and uninstalling puts them
 | **Win+E** / **Win+I** / **Win+L** | file manager / settings / lock |
 | **Ctrl+Alt+Del** | sign-out screen |
 
-### Update or remove
+## If something is wrong
 
-- **Update**: run the same command again.
-- **Remove**:
+| Problem | Fix |
+|---|---|
+| The look or taskbar is missing or plain | open a terminal in the Casement desktop and run `~/.local/bin/casement-setup`; it applies everything again |
+| A package wasn't found (for example `xfce4-docklike-plugin`) | the installer skips it and goes on; the taskbar then uses plain launchers. The package lists are at the top of `install.sh` |
+| The installer says your system isn't supported | see the list in *Find your system*; open an issue and say which system you use |
+| You want your old desktop back | *Update or remove*, below |
+
+## Update or remove
+
+- **Update:** run the install command from step 3 again.
+- **Remove:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --uninstall
   ```
   This puts your old XFCE and LXQt settings back and removes the Casement sign-in choice. Installed packages,
   themes and fonts stay; remove them with your package manager if you like.
-- **Preview first**: add `| bash -s -- --dry-run` to see every step without changing anything.
-
-Casement runs on X11. Wayland-only setups still get the "Casement" choice at sign-in, which starts an X11 session.
-
-## Set up on your Linux, step by step
-
-The installer picks the right packages for your system by itself. What differs is how you get to a terminal,
-what to do before you run it, and how you start Casement afterwards. Find your system below.
-
-> **Tested:** Arch Linux with LXQt, and Ubuntu 24.04 with LXQt. CachyOS with XFCE is the daily system.
-> Debian, Fedora, Linux Mint, Pop!_OS, Manjaro and EndeavourOS are supported by the installer but I haven't
-> run each of them myself. If one of them fails, open an issue and paste the last lines of the output.
-
-### Arch, CachyOS, EndeavourOS, Manjaro
-
-1. Open a terminal, and bring the system up to date first so the packages match:
-   ```bash
-   sudo pacman -Syu
-   ```
-2. Run the installer (`curl` is already there):
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
-   ```
-3. Say **yes** to *Taskbar extras*. On *Windows-style sign-in screen* the Arch family is the only one that is
-   offered it; answer **no** unless you want it to replace your login screen (it switches you to LightDM).
-4. Sign out. Pick **Casement** as the session (see the table in Step 7), then sign in.
-
-If a package such as `xfce4-docklike-plugin` or `power-profiles-daemon` isn't found, the installer skips it and
-carries on; the taskbar then uses plain launchers. The list of packages is at the top of `install.sh`.
-
-### Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS
-
-1. Open a terminal (**Ctrl+Alt+T**), update, and install `curl`:
-   ```bash
-   sudo apt update && sudo apt install -y curl
-   ```
-2. Run the installer:
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
-   ```
-3. Say **yes** to *Taskbar extras*. Where XFCE is older than 4.20 the installer skips them by itself.
-4. Sign out. On Ubuntu (GNOME) click your name, then the **gear**, then choose **Casement**. On Kubuntu use the
-   *Session* list at the bottom left. On **Lubuntu** just sign in again: Casement goes into LXQt itself.
-
-### Debian
-
-1. Log in as your normal user, not root. Debian doesn't always install `sudo` or `curl`; as root, run once:
-   ```bash
-   apt update && apt install -y sudo curl
-   usermod -aG sudo YOUR_USERNAME
-   ```
-   Then log out and back in so the `sudo` group takes effect.
-2. As your normal user, run the installer:
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
-   ```
-3. Sign out and pick **Casement** in the *Session* menu of your sign-in screen.
-
-### Fedora (Workstation, KDE and other spins)
-
-1. Open **Terminal** and update:
-   ```bash
-   sudo dnf upgrade --refresh -y
-   ```
-2. Run the installer (`curl` is already there):
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
-   ```
-3. Say **yes** to *Taskbar extras*; they need the `-devel` packages, which the installer fetches (about 200 MB).
-4. Sign out. On Fedora Workstation (GNOME) click your name, then the **gear**, then **Casement**. On the KDE spin
-   pick **Casement** in the *Session* list at the bottom left.
-
-### Already on XFCE or LXQt
-
-Run the same command from the Casement install step above. It restyles your desktop in place and saves your old
-settings first. You don't have to pick another session: sign out and back in is enough.
-
-### Other systems (openSUSE, NixOS, Void, Alpine, Gentoo …)
-
-Not supported yet. The installer stops with a message instead of changing anything. If you want one of these
-added, open an issue and say which system you use.
-
-### After the install, on every system
-
-- **Check it worked:** sign in to the *Casement* session. You should see the Windows 11 taskbar. Press the
-  **Win** key for the Start menu.
-- **Something looks plain or missing:** open a terminal and run `~/.local/bin/casement-setup`.
-- **Laptop:** the battery and brightness button appears next to the clock on its own.
-- **Go back:** run the install command again with `| bash -s -- --uninstall` (see *Update or remove*).
 
 ## What it does
 
@@ -282,7 +172,9 @@ added, open an issue and say which system you use.
 - `ram`: smaller compressed-swap index and a few on-demand services, for lower memory use at idle.
 - `power-mode`: Windows-style power modes (Save Energy / Balanced / Maximum Performance).
 
-## Working on Casement
+## For developers
+
+### Working on Casement
 
 `install.sh` uses `link.sh`. If you cloned the repository to change it, run `bash link.sh` yourself. It links
 every per-user file to your clone:
@@ -304,7 +196,7 @@ The desktop runs whichever git branch is checked out, so switching branches swit
   folder, because a root program read from a folder you can write to would let any program of yours become root.
 - Run them again after you change those parts.
 
-## What the installer sets up
+### What the installer sets up
 
 You don't need to install any of this yourself; it's listed so you know what's added.
 
@@ -323,13 +215,13 @@ The look also uses these, which are not included (get them from their authors):
 - the **We10XOS** cursors;
 - the **Selawik** font (open source, SIL OFL), copied into `lightdm-theme/win11/fonts/` for the sign-in screen.
 
-## Your own settings
+### Your own settings
 
 - `~/.config/phone-sudo/phones`: your phones' Tailscale addresses, one per line (`tailscale status` lists them).
   With no file, the page lets nobody in.
 - `~/.config/win11/`: Start menu pins, app-open counts and the taskbar battery switch. All are created automatically.
 
-## Folders
+### Folders
 
 | Folder | What |
 |---|---|
@@ -345,7 +237,7 @@ The look also uses these, which are not included (get them from their authors):
 | `tests/` | tests for the Start menu and battery panel |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
 
-## Tests
+### Tests
 
 ```bash
 python3 -I tests/test_recommended.py      # Start menu: Recommended
