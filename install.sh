@@ -10,7 +10,9 @@
 # style, shortcuts and look.
 # On an XFCE desktop it restyles XFCE; your XFCE settings from before are kept and come back with --uninstall.
 # Run the same command again to update. Options (with "| bash -s -- OPTIONS"):
-#   --yes         no questions: taskbar extras where possible, nothing that changes the sign-in screen
+#   --signin      also install the Windows-style sign-in screen (Arch-based systems; it replaces your login screen)
+#   --ask         ask before the optional parts instead of installing them
+#   --yes         accepted for old scripts; it is already the default (no questions)
 #   --dry-run     show what it would do, change nothing
 #   --uninstall   remove Casement from your account and the system (installed packages and themes stay)
 #   --lxqt        set it up inside LXQt (automatic when you run this from an LXQt desktop, like Lubuntu's)
@@ -22,11 +24,11 @@ DOCKLIKE_URL=https://archive.xfce.org/src/panel-plugins/xfce4-docklike-plugin/0.
 DOCKLIKE_SHA=9d7b355c2be37fb0a73b77b4ed75f092d23c012a67b102c9f847c55ddc3095df
 SELAWIK_URL=https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip
 
-YES=0 DRY=0 UNINSTALL=0 LXQT=0
+YES=1 DRY=0 UNINSTALL=0 LXQT=0 SIGNIN_FLAG=0
 [[ ${XDG_CURRENT_DESKTOP:-} == *LXQt* ]] && LXQT=1
 for a in "$@"; do
     case $a in
-        --yes) YES=1 ;; --dry-run) DRY=1 ;; --uninstall) UNINSTALL=1 ;; --lxqt) LXQT=1 ;;
+        --yes) YES=1 ;; --ask) YES=0 ;; --signin) SIGNIN_FLAG=1 ;; --dry-run) DRY=1 ;; --uninstall) UNINSTALL=1 ;; --lxqt) LXQT=1 ;;
         *) echo "unknown option: $a (see the top of this script)" >&2; exit 2 ;;
     esac
 done
@@ -132,7 +134,7 @@ if ask "Build the taskbar extras (live window previews, End Task, pin from Start
 GREETER_OK=0
 if [[ $FAM == arch ]] && pacman -Si lightdm-webkit2-greeter >/dev/null 2>&1; then GREETER_OK=1; fi
 if [[ $GREETER_OK == 1 ]]; then
-    if ask "Also the Windows-style sign-in screen? It REPLACES your current login screen (switches it to LightDM)." n; then SIGNIN=1; fi
+    if [[ $SIGNIN_FLAG == 1 ]] || ask "Also the Windows-style sign-in screen? It REPLACES your current login screen (switches it to LightDM)." n; then SIGNIN=1; fi
 else
     note "The Windows-style sign-in screen isn't available on ${PRETTY_NAME:-this system}; your login screen stays as it is."
 fi
@@ -140,6 +142,7 @@ fi
 
 step "Installing XFCE and what Casement needs"
 [[ $FAM == debian ]] && sudo_ apt-get update -qq
+[[ $FAM == arch ]] && sudo_ pacman -Syu --noconfirm   # a full upgrade first: installing on a stale package list can break Arch
 # shellcheck disable=SC2086
 install_pkgs $CORE || die "some packages couldn't be installed (see above)."
 for p in $EXTRA; do
@@ -266,6 +269,38 @@ else
     note "they're applied at your next sign-in"
 fi
 
+# GNOME, KDE and other sign-in screens: have "Casement" already chosen for the next sign-in (best effort)
+preselect_session() {
+    local u f
+    u=${USER:-$(id -un)}; f=/var/lib/AccountsService/users/$u
+    if [[ -d /var/lib/AccountsService/users ]]; then   # GDM, LightDM and others read the user's session from here
+        PRESELECTED=1
+        sudo_ python3 - "$f" <<'PY' || true
+import configparser, os, sys
+f = sys.argv[1]
+c = configparser.ConfigParser(interpolation=None); c.optionxform = str
+c.read(f)
+if not c.has_section("User"): c.add_section("User")
+c.set("User", "XSession", "casement"); c.set("User", "Session", "casement")
+with open(f, "w") as out: c.write(out, space_around_delimiters=False)
+os.chmod(f, 0o600)
+PY
+    fi
+    if command -v lightdm >/dev/null 2>&1; then
+        PRESELECTED=1
+        if [[ $DRY == 1 ]]; then echo "   would write: ~/.dmrc"; else printf '[Desktop]\nSession=casement\n' > "$HOME/.dmrc"; fi
+    fi
+    if [[ -f /var/lib/sddm/state.conf ]]; then   # SDDM remembers the last session here
+        PRESELECTED=1
+        sudo_ sed -i 's|^Session=.*|Session=/usr/share/xsessions/casement.desktop|' /var/lib/sddm/state.conf || true
+    fi
+}
+PRESELECTED=0
+if [[ $LXQT == 0 && ${XDG_CURRENT_DESKTOP:-} != *XFCE* ]]; then
+    step "Choosing Casement for your next sign-in"
+    preselect_session
+fi
+
 step "Done"
 if [[ $LXQT == 1 ]]; then
     note "Sign out and back in to LXQt: Casement's taskbar, Start menu and window style take over there."
@@ -273,6 +308,11 @@ if [[ $LXQT == 1 ]]; then
 elif [[ ${XDG_CURRENT_DESKTOP:-} == *XFCE* ]]; then
     note "Casement is on. Sign out and back in once so everything starts fresh."
 else
-    note "Sign out, pick ${bold}Casement${off} on the sign-in screen (often under a gear or session menu), and sign in."
+    if [[ $PRESELECTED == 1 ]]; then
+        note "Sign out and sign in again. ${bold}Casement${off} is already chosen for you."
+        note "If you see your old desktop instead, pick ${bold}Casement${off} on the sign-in screen (often under a gear or session menu)."
+    else
+        note "Sign out, pick ${bold}Casement${off} on the sign-in screen (often under a gear or session menu), and sign in."
+    fi
 fi
 note "Update: run the same command again.   Remove: add  | bash -s -- --uninstall"

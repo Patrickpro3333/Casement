@@ -16,10 +16,11 @@ choice on the sign-in screen, and you can remove it any time.
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
    ```
-3. **Sign out, then sign in again** and choose **Casement** (see [First sign-in](#first-sign-in)).
+3. **Sign out, then sign in again.** Casement is already chosen for you (see [First sign-in](#first-sign-in)).
 
-It takes 5 to 15 minutes. If the line says `curl: command not found`, or you'd like every step explained, use the
-guide below.
+That one line does everything: it asks no questions, updates your system, installs all the parts and sets up
+the look. It takes 5 to 15 minutes. If it says `curl: command not found`, or you'd like every step explained,
+use the guide below.
 
 **On this page:** [Install](#install) · [First sign-in](#first-sign-in) · [Shortcuts](#keyboard-shortcuts) ·
 [Problems](#if-something-is-wrong) · [Update or remove](#update-or-remove) · [What it does](#what-it-does) ·
@@ -38,24 +39,15 @@ guide below.
 Not on the list (openSUSE, NixOS, Void, Alpine, Gentoo …)? Casement doesn't support it yet. The installer stops
 with a message and changes nothing.
 
-### Step 2: get your system ready
+### Step 2: make sure you have `curl`
 
-Copy the block for your system, paste it into the terminal and press **Enter**. If it asks for your password,
-type it and press Enter. **Nothing shows while you type**, not even dots. That is normal.
+`curl` is the tool that downloads the installer. **Fedora, Arch, CachyOS, EndeavourOS and Manjaro already have it:
+skip to Step 3.** On the others, copy the line, paste it into the terminal and press **Enter**. If it asks for your
+password, type it and press Enter. **Nothing shows while you type**, not even dots. That is normal.
 
 **Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS**
 ```bash
 sudo apt update && sudo apt install -y curl
-```
-
-**Fedora**
-```bash
-sudo dnf upgrade --refresh -y
-```
-
-**Arch, CachyOS, EndeavourOS, Manjaro**
-```bash
-sudo pacman -Syu
 ```
 
 **Debian** (it often has no `sudo` yet; this adds it. You need the *root* password you set during the install)
@@ -79,23 +71,29 @@ wget -qO- https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install
 ```
 </details>
 
-It asks up to two questions. **Just press Enter** to take the suggested answer:
+It asks **nothing**. It updates your system, installs everything Casement needs (including the taskbar extras
+with window previews and End Task) and sets up the look. Wait until you see **== Done**.
 
-- *Taskbar extras?* Suggested **yes**. Adds window previews and End Task.
-- *Windows-style sign-in screen?* Suggested **no**. Only asked on Arch-type systems. It replaces your login screen.
+Want something different? Add one of these at the very end of the line, after `| bash -s --`:
 
-Wait until you see **== Done**. To see what it would do first, without changing anything, add
-`| bash -s -- --dry-run` at the end of the line.
+| Add | What it does |
+|---|---|
+| `--dry-run` | shows every step without changing anything |
+| `--signin` | also installs the Windows-style sign-in screen (Arch-type systems only; it *replaces* your login screen) |
+| `--ask` | asks before the optional parts instead of installing them |
+
+For example: `curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --dry-run`
 
 ### First sign-in
 
-Open your menu and **sign out** (also called *log out*). Then:
+Open your menu and **sign out** (also called *log out*), then sign in again. **Casement is already chosen for
+you.** If you still see your old desktop, pick Casement yourself:
 
 | You installed from | On the sign-in screen |
 |---|---|
-| **XFCE** or **LXQt** (Lubuntu) | just sign in again |
-| **GNOME** (Ubuntu, Fedora) | click your name, then the **gear** at the bottom right, choose **Casement**, sign in |
-| **KDE Plasma** (Kubuntu, Fedora KDE) | pick **Casement** in the *Session* list at the bottom left, sign in |
+| **XFCE** or **LXQt** (Lubuntu) | nothing to pick: just sign in again |
+| **GNOME** (Ubuntu, Fedora) | click your name, then the **gear** at the bottom right, choose **Casement** |
+| **KDE Plasma** (Kubuntu, Fedora KDE) | pick **Casement** in the *Session* list at the bottom left |
 | anything else | look for a *Session* menu (often a small icon in a corner) and pick **Casement** |
 
 The first time, wait a few seconds while it finishes setting up. Then press the **Windows key**: the Start menu
