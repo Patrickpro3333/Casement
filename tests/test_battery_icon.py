@@ -2,7 +2,7 @@
 # Run: python3 -I ~/.local/share/xfce-win11/start-menu-tests/test_battery_icon.py
 import importlib.machinery, importlib.util, os, re, sys, tempfile
 import cairo
-loader = importlib.machinery.SourceFileLoader("qs", os.path.expanduser("~/.local/bin/win11-quick-settings"))
+loader = importlib.machinery.SourceFileLoader("qs", os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "bin", "win11-quick-settings"))
 qs = importlib.util.module_from_spec(importlib.util.spec_from_loader("qs", loader)); loader.exec_module(qs)
 tmp = tempfile.mkdtemp(); qs.POWER_DIR = tmp; qs.TASKBAR_PREFS = os.path.join(tmp, "taskbar.json")
 ok = True

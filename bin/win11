@@ -14,7 +14,7 @@ gdbus call --session --timeout 6 --dest local.xfce.Win11QuickSettings \
     run "[<@as [$list]>]" "{}" >/dev/null 2>&1 && exit 0
 
 # no answer: if an instance has been running for more than 15 s, it is stuck
-for pid in $(pgrep -u "$(id -u)" -f "^(/usr/bin/)?python3? [^ ]*/win11-quick-settings( |\$)"); do
+for pid in $(pgrep -u "$(id -u)" -f "^((/usr/bin/)?python3? )?[^ ]*/win11-quick-settings( |\$)"); do
     age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
     if [ -n "$age" ] && [ "$age" -gt 15 ]; then
         kill "$pid" 2>/dev/null

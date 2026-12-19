@@ -64,6 +64,7 @@ arch)
           xorg-server xorg-xrandr git curl sassc"
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
     BUILD="base-devel meson ninja libxfce4windowing"
+    APP_BUILD="gcc pkgconf gtk3 libwnck3 libcanberra libxtst libxcomposite" RUST="rust"
     install_pkgs() { sudo_ pacman -S --needed --noconfirm "$@"; }
     ;;
 debian)
@@ -75,6 +76,7 @@ debian)
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk2-engines-murrine"
     BUILD="build-essential patch meson ninja-build pkg-config libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev
            libxfce4util-dev libxfce4windowing-0-dev libx11-dev libxi-dev gettext"
+    APP_BUILD="build-essential pkg-config libgtk-3-dev libwnck-3-dev libcanberra-dev libxtst-dev libxcomposite-dev" RUST="cargo rustc"
     install_pkgs() { sudo_ env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"; }
     ;;
 fedora)
@@ -85,6 +87,7 @@ fedora)
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-murrine-engine"
     BUILD="gcc-c++ patch meson ninja-build pkgconf-pkg-config gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
            libxfce4windowing-devel libX11-devel libXi-devel gettext"
+    APP_BUILD="gcc pkgconf-pkg-config gtk3-devel libwnck3-devel libcanberra-devel libXtst-devel libXcomposite-devel" RUST="cargo rust"
     install_pkgs() { sudo_ dnf install -y "$@"; }
     ;;
 esac
@@ -238,6 +241,24 @@ if [[ $EXTRAS == 1 ]]; then
     step "Taskbar extras (patched Docklike plugin)"
     build_docklike || note "the taskbar extras couldn't be built here: the standard taskbar buttons stay"
 fi
+
+new_enough() { [[ $(printf '%s\n' 1.80 "$("$1" --version 2>/dev/null | awk '{print $2}')" | sort -V | head -1) == 1.80 ]]; }
+build_app() {   # the desktop app, in Rust; where it can't be built, the Python version runs instead
+    local cargo=cargo
+    # shellcheck disable=SC2086
+    install_pkgs $APP_BUILD >/dev/null || return 1
+    # shellcheck disable=SC2086
+    command -v cargo >/dev/null || install_pkgs $RUST >/dev/null || true
+    if [[ $DRY != 1 ]] && ! new_enough cargo; then   # the system's Rust is too old (or missing): Rust's own installer
+        [[ -x $HOME/.cargo/bin/cargo ]] && new_enough "$HOME/.cargo/bin/cargo" ||
+            run bash -c "curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path >/dev/null 2>&1" || return 1
+        cargo=$HOME/.cargo/bin/cargo
+    fi
+    note "building it (a few minutes the first time)"
+    run "$cargo" build --release --locked --quiet --manifest-path "$SRC/rust/Cargo.toml"
+}
+step "Building the Start menu, taskbar pop-ups and switcher (Rust)"
+build_app || note "couldn't build it here: the Python version runs instead"
 
 step "Linking Casement's files into your account"
 run bash "$SRC/link.sh"
