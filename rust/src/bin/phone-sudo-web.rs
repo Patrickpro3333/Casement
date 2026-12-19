@@ -1,34 +1,181 @@
-#!/usr/bin/env python3
-"""Sudo for Claude, in the phone's browser: shows the shared sudo prompt (tmux session "sudo" on the
-"phone-sudo" socket, started by ~/.local/bin/phone-sudo) and types what you send into it.
-Listens on 127.0.0.1 only; `tailscale serve` publishes it on the Tailscale network, and only the
-phones listed in ~/.config/phone-sudo/phones (their Tailscale addresses) may use it. Nothing typed is
-logged or stored."""
-import http.server, ipaddress, json, os, socket, subprocess, sys, threading, time
+//! Sudo for Claude, in the phone's browser: shows the shared sudo prompt (tmux session "sudo" on the "phone-sudo"
+//! socket, started by ~/.local/bin/phone-sudo) and types what you send into it.
+//! Listens on 127.0.0.1 only; `tailscale serve` publishes it on the Tailscale network, and only the phones listed in
+//! ~/.config/phone-sudo/phones (their Tailscale addresses) may use it. Nothing typed is logged or stored.
+use std::io::{BufRead, BufReader, Write};
+use std::net::{IpAddr, TcpListener, TcpStream};
+use std::os::fd::FromRawFd;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-PHONES_FILE = os.path.expanduser("~/.config/phone-sudo/phones")
+const TMUX: [&str; 3] = ["tmux", "-L", "phone-sudo"];
+static LAST: AtomicU64 = AtomicU64::new(0); // seconds: the latest request, for the idle exit
 
+fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
-def phones():
-    """The phones allowed in: one Tailscale address per line of PHONES_FILE, "#" starts a comment.
-    No file means no phones, so every request is refused."""
-    found = set()
-    try:
-        with open(PHONES_FILE) as f:
-            lines = [line.split("#", 1)[0].strip() for line in f]
-    except OSError:
-        return found
-    for line in filter(None, lines):
-        try:
-            found.add(ipaddress.ip_address(line))
-        except ValueError:
-            print(f"not an address in {PHONES_FILE}: {line!r}", file=sys.stderr, flush=True)
-    return found
+/// The phones allowed in: one Tailscale address per line, "#" starts a comment. No file means no phones.
+fn phones(text: &str, file: &str) -> Vec<IpAddr> {
+    text.lines().map(|l| l.split('#').next().unwrap().trim()).filter(|l| !l.is_empty()).filter_map(|l| {
+        l.parse().map_err(|_| eprintln!("not an address in {file}: {l:?}")).ok()
+    }).collect()
+}
 
+fn tmux(args: &[&str]) -> Command { let mut c = Command::new(TMUX[0]); c.args(&TMUX[1..]).args(args); c }
 
-PHONES = phones()
-TMUX = ["tmux", "-L", "phone-sudo"]
-PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+fn screen() -> Option<String> {
+    let o = tmux(&["capture-pane", "-p", "-t", "sudo"]).stderr(Stdio::null()).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim_end().to_string())
+}
+
+/// Set on the session by phone-sudo: what the command does in plain words, and the command.
+fn option(name: &str) -> String {
+    tmux(&["show-options", "-t", "sudo", "-v", "-q", name]).stderr(Stdio::null()).output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+/// Types `text` into the prompt through a tmux buffer on stdin, so it never shows in a command line (ps).
+fn type_in(text: &[u8]) -> bool {
+    let load = tmux(&["load-buffer", "-b", "pw", "-"]).stdin(Stdio::piped()).spawn().and_then(|mut c| {
+        c.stdin.take().unwrap().write_all(text)?;
+        c.wait()
+    });
+    load.is_ok_and(|s| s.success())
+        && tmux(&["paste-buffer", "-d", "-b", "pw", "-t", "sudo"]).status().is_ok_and(|s| s.success())
+        && tmux(&["send-keys", "-t", "sudo", "Enter"]).status().is_ok_and(|s| s.success())
+}
+
+struct Request { method: String, path: String, headers: Vec<(String, String)>, body: Vec<u8> }
+
+impl Request {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+}
+
+/// Reads one request; Err(status) for one that is too big or malformed.
+fn read_request(r: &mut impl BufRead) -> Result<Request, u16> {
+    let mut lines = Vec::new();
+    let mut size = 0;
+    loop {
+        let mut l = String::new();
+        if r.read_line(&mut l).map_err(|_| 400u16)? == 0 { return Err(400); }
+        size += l.len();
+        if size > 16384 { return Err(431); }
+        let l = l.trim_end_matches(['\r', '\n']).to_string();
+        if l.is_empty() { break; }
+        lines.push(l);
+    }
+    let mut first = lines.first().ok_or(400u16)?.split(' ');
+    let (method, path) = (first.next().unwrap_or("").to_string(), first.next().ok_or(400u16)?.to_string());
+    let headers: Vec<_> = lines[1..].iter().filter_map(|l| {
+        let (k, v) = l.split_once(':')?;
+        Some((k.trim().to_string(), v.trim().to_string()))
+    }).collect();
+    let mut req = Request { method, path, headers, body: vec![] };
+    let n: usize = req.header("Content-Length").map_or(Ok(0), str::parse).map_err(|_| 400u16)?;
+    if n > 1024 { return Err(413); }
+    req.body = vec![0; n];
+    r.read_exact(&mut req.body).map_err(|_| 400u16)?;
+    Ok(req)
+}
+
+/// The response's status, content type and body.
+fn respond(req: &Request, allowed: &[IpAddr]) -> (u16, &'static str, Vec<u8>) {
+    LAST.store(now(), Ordering::Relaxed);
+    // tailscale serve appends the caller's Tailscale address; only local processes reach 127.0.0.1 otherwise
+    let caller = req.header("X-Forwarded-For").unwrap_or("").rsplit(',').next().unwrap().trim();
+    if !caller.parse::<IpAddr>().is_ok_and(|ip| allowed.contains(&ip)) {
+        eprintln!("refused a request from {}", if caller.is_empty() { "(no address)" } else { caller });
+        return (403, "text/plain", b"Forbidden".to_vec());
+    }
+    match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/") => (200, "text/html; charset=utf-8", PAGE.as_bytes().to_vec()),
+        ("GET", "/screen") => {
+            let s = screen();
+            let mut info = serde_json::json!({"waiting": s.is_some(), "text": s.clone().unwrap_or_default()});
+            if s.is_some() {
+                info["reason"] = option("@reason").into();
+                info["command"] = option("@command").into();
+            }
+            (200, "application/json", info.to_string().into_bytes())
+        }
+        // other sites open in the phone's browser cannot send this header to us (the browser asks first, we never agree)
+        ("POST", "/type") if req.header("X-Sudo-Page") == Some("1") => {
+            if screen().is_none() { return (409, "text/plain", b"Conflict".to_vec()); }
+            if type_in(&req.body) { (200, "text/plain", b"ok".to_vec()) } else { (200, "text/plain", b"failed".to_vec()) }
+        }
+        ("POST", _) => (403, "text/plain", b"Forbidden".to_vec()),
+        ("GET", _) => (404, "text/plain", b"Not Found".to_vec()),
+        _ => (501, "text/plain", b"Not Implemented".to_vec()),
+    }
+}
+
+fn serve(stream: TcpStream, allowed: &[IpAddr]) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let mut out = match stream.try_clone() { Ok(s) => s, Err(_) => return };
+    let (status, ctype, body) = match read_request(&mut BufReader::new(stream)) {
+        Ok(req) => respond(&req, allowed),
+        Err(code) => (code, "text/plain", b"Bad request".to_vec()),
+    };
+    let reason = match status { 200 => "OK", 403 => "Forbidden", 404 => "Not Found", 409 => "Conflict", 413 => "Payload Too Large",
+                                431 => "Request Header Fields Too Large", 501 => "Not Implemented", _ => "Bad Request" };
+    let head = format!("HTTP/1.0 {status} {reason}\r\nContent-Type: {ctype}\r\nCache-Control: no-store\r\n\
+                        Content-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    let _ = out.write_all(head.as_bytes()).and_then(|_| out.write_all(&body));
+}
+
+fn main() {
+    let file = format!("{}/.config/phone-sudo/phones", std::env::var("HOME").unwrap_or_default());
+    let allowed = Arc::new(phones(&std::fs::read_to_string(&file).unwrap_or_default(), &file));
+    LAST.store(now(), Ordering::Relaxed);
+    let listener = if std::env::var("LISTEN_FDS").as_deref() == Ok("1") {
+        // started by phone-sudo-web.socket when the page is opened: give the memory back after 5 minutes without visits
+        std::thread::spawn(|| loop {
+            std::thread::sleep(Duration::from_secs(30));
+            if now() - LAST.load(Ordering::Relaxed) >= 300 { std::process::exit(0); }
+        });
+        unsafe { TcpListener::from_raw_fd(3) }
+    } else {
+        TcpListener::bind("127.0.0.1:7682").expect("port 7682 is in use")
+    };
+    for stream in listener.incoming().flatten() {
+        let allowed = allowed.clone();
+        std::thread::spawn(move || serve(stream, &allowed));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn req(text: &str) -> Result<Request, u16> { read_request(&mut BufReader::new(text.as_bytes())) }
+    #[test]
+    fn phones_list() {
+        assert_eq!(phones("# mine\n100.64.0.1  # pixel\n\nnot-an-ip\nfd7a::1\n", "f"),
+                   ["100.64.0.1".parse::<IpAddr>().unwrap(), "fd7a::1".parse().unwrap()]);
+    }
+    #[test]
+    fn requests() {
+        let r = req("POST /type HTTP/1.1\r\nx-sudo-page: 1\r\nContent-Length: 3\r\n\r\nabcdef").unwrap();
+        assert_eq!((r.method.as_str(), r.path.as_str(), r.body.as_slice(), r.header("X-Sudo-Page")), ("POST", "/type", &b"abc"[..], Some("1")));
+        assert_eq!(req("POST /type HTTP/1.1\r\nContent-Length: 5000\r\n\r\n").err(), Some(413));
+        assert_eq!(req("GET\r\n\r\n").err(), Some(400));
+    }
+    #[test]
+    fn only_listed_phones() {
+        let phone: IpAddr = "100.64.0.1".parse().unwrap();
+        let get = |xff: &str| respond(&req(&format!("GET /nope HTTP/1.1\r\n{xff}\r\n\r\n")).unwrap(), &[phone]).0;
+        assert_eq!(get("X-Forwarded-For: 1.2.3.4, 100.64.0.1"), 404);  // the last address is the one tailscale saw
+        assert_eq!(get("X-Forwarded-For: 100.64.0.1, 1.2.3.4"), 403);
+        assert_eq!(get("X-Forwarded-For: nonsense"), 403);
+        assert_eq!(get("X-Nothing: 1"), 403);
+        let post = respond(&req("POST /type HTTP/1.1\r\nX-Forwarded-For: 100.64.0.1\r\n\r\n").unwrap(), &[phone]).0;
+        assert_eq!(post, 403);  // without the page's own header
+    }
+}
+
+const PAGE: &str = r###"<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1c1c1c"><meta name="color-scheme" content="dark"><meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -188,88 +335,4 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 set("connecting");
 poll();
 setInterval(poll, 1000);
-</script></body></html>""".encode()
-
-
-def screen():
-    r = subprocess.run(TMUX + ["capture-pane", "-p", "-t", "sudo"], capture_output=True, text=True)
-    return r.stdout.rstrip() if r.returncode == 0 else None
-
-
-def option(name):  # set on the session by phone-sudo: what the command does in plain words, and the command
-    return subprocess.run(TMUX + ["show-options", "-t", "sudo", "-v", "-q", name], capture_output=True, text=True).stdout.strip()
-
-
-class Handler(http.server.BaseHTTPRequestHandler):
-    last = time.monotonic()  # the latest request, for the idle exit
-
-    def allowed(self):
-        Handler.last = time.monotonic()
-        # tailscale serve appends the caller's Tailscale address; only local processes reach 127.0.0.1 otherwise
-        caller = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
-        try:
-            if ipaddress.ip_address(caller) in PHONES:
-                return True
-        except ValueError:
-            pass
-        print("refused a request from", caller or "(no address)", file=sys.stderr, flush=True)
-        self.send_error(403)
-        return False
-
-    def reply(self, body, ctype):
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_GET(self):
-        if not self.allowed():
-            return
-        if self.path == "/":
-            self.reply(PAGE, "text/html; charset=utf-8")
-        elif self.path == "/screen":
-            s = screen()
-            info = {"waiting": s is not None, "text": s or ""}
-            if s is not None:
-                info.update(reason=option("@reason"), command=option("@command"))
-            self.reply(json.dumps(info).encode(), "application/json")
-        else:
-            self.send_error(404)
-
-    def do_POST(self):
-        if not self.allowed():
-            return
-        # other sites open in the phone's browser cannot send this header to us (the browser asks first, we never agree)
-        if self.path != "/type" or self.headers.get("X-Sudo-Page") != "1":
-            return self.send_error(403)
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > 1024:
-            return self.send_error(413)
-        text = self.rfile.read(n)
-        if screen() is None:
-            return self.send_error(409)
-        # through a tmux buffer on stdin, so the password never shows in a command line (ps); -d deletes the buffer
-        ok = (subprocess.run(TMUX + ["load-buffer", "-b", "pw", "-"], input=text).returncode == 0
-              and subprocess.run(TMUX + ["paste-buffer", "-d", "-b", "pw", "-t", "sudo"]).returncode == 0
-              and subprocess.run(TMUX + ["send-keys", "-t", "sudo", "Enter"]).returncode == 0)
-        self.reply(b"ok" if ok else b"failed", "text/plain")
-
-    def log_message(self, fmt, *args):
-        pass  # no request log at all
-
-
-if __name__ == "__main__":
-    if os.environ.get("LISTEN_FDS") == "1":  # started by phone-sudo-web.socket when the page is opened
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 7682), Handler, bind_and_activate=False)
-        srv.socket = socket.socket(fileno=3)
-
-        def idle_exit():  # give the memory back after 5 minutes without visits; the socket starts it again
-            while not time.sleep(30) and time.monotonic() - Handler.last < 300:
-                pass
-            srv.shutdown()
-        threading.Thread(target=idle_exit, daemon=True).start()
-    else:
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 7682), Handler)
-    srv.serve_forever()
+</script></body></html>"###;

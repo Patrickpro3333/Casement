@@ -9,8 +9,8 @@ if [ "$1" = undo ]; then
     [ -f $P.before-i915 ] && cp $P.before-i915 $P
     install -m644 "$H/lightdm-theme/win11/greeter.js.before-spinner-sync" /usr/share/lightdm-webkit/themes/win11/greeter.js
 else
-    install -D -m755 "$H/session-cover/session-cover" /usr/local/bin/session-cover
-    install -D -m755 "$H/smooth-boot/greeter-setup" /usr/local/lib/win11/greeter-setup
+    install -D -m755 "$H/rust/target/release/session-cover" /usr/local/bin/session-cover   # built by install.sh
+    install -D -m755 "$H/rust/target/release/greeter-setup" /usr/local/lib/win11/greeter-setup
     install -D -m644 "$H/smooth-boot/lightdm-session-cover.conf" /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf
     install -m644 "$H/lightdm-theme/win11/greeter.js" /usr/share/lightdm-webkit/themes/win11/greeter.js
     install -D -m644 "$H/smooth-boot/mkinitcpio-i915-early.conf" /etc/mkinitcpio.conf.d/20-i915-early.conf
