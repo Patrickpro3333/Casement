@@ -14,6 +14,9 @@ mod flyout;
 mod power;
 mod statusicon;
 mod sys;
+mod windows;
+mod wnck;
+mod x;
 
 use gtk::{gdk, gio, glib, prelude::*};
 use statusicon::StatusIcon;
@@ -50,6 +53,7 @@ pub struct Qs {
     pub button_pending: Cell<bool>,
     pub genmon: RefCell<Option<String>>,
     pub pulse_pending: Cell<bool>,
+    pub wn: windows::State,
 }
 
 thread_local! { static QS: OnceCell<Rc<Qs>> = const { OnceCell::new() }; }
@@ -68,7 +72,7 @@ impl Qs {
             osd_timer: RefCell::default(), backlight: power::find_backlight(), battery: power::battery_device(),
             last_mode: RefCell::new(None), profiles, pm_note_id: Cell::new(0), pm_note_pending: Cell::new(false),
             pm_open_mode: RefCell::default(), button_pending: Cell::new(false), genmon: RefCell::default(),
-            pulse_pending: Cell::new(false),
+            pulse_pending: Cell::new(false), wn: Default::default(),
         });
         QS.with(|c| { let _ = c.set(q.clone()); });
         *q.last_mode.borrow_mut() = q.power_mode();
@@ -109,6 +113,8 @@ impl Qs {
         if q.battery.is_some() || q.backlight.is_some() {
             power::add_power_button_to_panel(); // the taskbar was built before this machine showed a battery or backlight
         }
+        wnck::set_client_type_pager();
+        q.watch_pictures();
         q.refresh_tray();
         q.refresh_battery();
         q.refresh_brightness();
@@ -124,6 +130,15 @@ impl Qs {
             ["--power", ..] => self.toggle("power"),
             ["--volume", what, ..] => self.key_volume(what),
             ["--mic-mute", ..] => audio::toggle_mic(),
+            ["--taskview", ..] => self.toggle_taskview(),
+            ["--logout", ..] => self.toggle_signout(),
+            ["--alttab", rest @ ..] => self.show_alttab(rest.contains(&"--reverse")),
+            ["--snap", d @ ("left" | "right" | "up" | "down"), ..] => self.snap(d),
+            ["--minimize-all", ..] => self.minimize_all(false),
+            ["--restore-all", ..] => self.restore_minimized(),
+            ["--minimize-others", ..] => self.minimize_all(true),
+            ["--new-desktop", ..] => self.new_desktop(),
+            ["--close-desktop", ..] => self.close_desktop(),
             [] => {}
             [cmd, ..] => eprintln!("win11-quick-settings: {cmd} is not in the Rust version yet"),
         }
