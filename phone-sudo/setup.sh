@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phone sudo: a "Sudo for Claude" web page on the Tailscale network (web.py), for typing sudo passwords
+# Phone sudo: a "Sudo for Claude" web page on the Tailscale network (phone-sudo-web), for typing sudo passwords
 # from the phone. This root part installs tmux and Tailscale and signs in. The page itself runs as you:
 #   systemctl --user enable --now phone-sudo-web.service
 #   tailscale serve --bg --http=7681 http://127.0.0.1:7682      -> http://<this laptop>.<your tailnet>.ts.net:7681

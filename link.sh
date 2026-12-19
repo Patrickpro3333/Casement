@@ -12,21 +12,21 @@ S=$HOME/.local/share/xfce-win11
 CHECK=$([ "${1:-}" = --check ] && echo 1 || echo 0)
 
 targets() {   # repo file <tab> where it is installed
-    local f
-    for f in bin/*; do
-        # the desktop app: its Rust build once install.sh has made one, else the Python version
-        [[ $f == bin/win11-quick-settings && -x rust/target/release/win11-quick-settings ]] && f=rust/target/release/win11-quick-settings
-        printf '%s\t%s\n' "$f" "$HOME/.local/bin/${f##*/}"
+    local f name
+    for f in rust/src/main.rs rust/src/bin/*.rs; do   # Casement's programs, as install.sh built them
+        name=${f##*/}; name=${name%.rs}; [[ $name == main ]] && name=win11-quick-settings
+        f=rust/target/release/$name
+        if [[ -x $f ]]; then printf '%s\t%s\n' "$f" "$HOME/.local/bin/$name"
+        else echo "not built yet: $name (install.sh builds it)" >&2; fi
     done
-    for f in session-cover/session-cover session-cover/tests/* smooth-boot/* boot-splash/* lightdm-theme/win11/* \
-             phone-sudo/*.py phone-sudo/*.sh phone-sudo/*.conf power-mode/* ram/* sounds/*; do
+    for f in session-cover/tests/* smooth-boot/* boot-splash/* lightdm-theme/win11/* \
+             phone-sudo/*.sh phone-sudo/*.conf power-mode/* ram/* sounds/*; do
         printf '%s\t%s\n' "$f" "$S/$f"
     done
     for f in config/pill-*.svg; do printf '%s\t%s\n' "$f" "$S/${f#config/}"; done
     for f in config/icons/*.svg; do printf '%s\t%s\n' "$f" "$HOME/.local/share/icons/${f#config/icons/}"; done
     for f in phone-sudo/*.service phone-sudo/*.socket; do printf '%s\t%s\n' "$f" "$HOME/.config/systemd/user/${f#phone-sudo/}"; done
     for f in autostart/*.desktop; do printf '%s\t%s\n' "$f" "$HOME/.config/autostart/${f#autostart/}"; done
-    for f in tests/*.py; do printf '%s\t%s\n' "$f" "$S/start-menu-tests/${f#tests/}"; done
     printf '%s\t%s\n' config/gtk-3.0/gtk.css "$HOME/.config/gtk-3.0/gtk.css"
     printf '%s\t%s\n' wallpaper/win11-style-dark.svg "$HOME/Pictures/Wallpapers/win11-style-dark.svg"
 }
@@ -52,5 +52,13 @@ while IFS=$'\t' read -r src dst; do
     ln -sfn "$abs" "$dst"
 done < <(cd "$R" && targets)
 
-echo "== $([ "$CHECK" = 1 ] && echo would link || echo linked): $same same, $kept different (kept), $new new; $linked were already linked"
+# links to files this folder no longer has (older versions' scripts): removed
+gone=0
+while IFS= read -r -d '' l; do
+    [[ ! -e $l && $(readlink -f "$l") == "$R"/* ]] || continue
+    echo "${l/#$HOME/\~}  (removed: no longer part of Casement)"; gone=$((gone + 1))
+    [ "$CHECK" = 1 ] || rm "$l"
+done < <(find "$HOME/.local/bin" "$S" "$HOME/.config/autostart" "$HOME/.config/systemd/user" -maxdepth 3 -type l -print0 2>/dev/null)
+
+echo "== $([ "$CHECK" = 1 ] && echo would link || echo linked): $same same, $kept different (kept), $new new; $linked were already linked; $gone old ones removed"
 [ "$CHECK" = 1 ] || systemctl --user daemon-reload 2>/dev/null || true   # the phone page's units may have changed

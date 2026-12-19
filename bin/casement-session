@@ -1,7 +1,0 @@
-#!/bin/sh
-# Starts the "Casement" desktop chosen on the sign-in screen: XFCE with Casement's taskbar, Start menu and look.
-# The wallpaper goes on screen first, so nothing flashes black while the desktop starts; with the Windows-style
-# sign-in screen installed, its Welcome screen also stays until the desktop has drawn (session-cover).
-[ -x "$HOME/.local/bin/root-wallpaper" ] && "$HOME/.local/bin/root-wallpaper" 2>/dev/null
-[ -x /usr/local/bin/session-cover ] && /usr/local/bin/session-cover 2>/dev/null
-exec startxfce4

@@ -14,7 +14,7 @@ if [ "$1" = undo ]; then
     echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo; echo 19 > /sys/devices/system/cpu/intel_pstate/min_perf_pct
     echo "Removed; CPU limits back to normal."; exit
 fi
-install -m 755 "$D/win11-power-mode" /usr/local/bin/win11-power-mode
+install -m 755 "$D/../rust/target/release/win11-power-mode" /usr/local/bin/win11-power-mode   # built by install.sh
 rm -f /usr/local/bin/win11-mchbar   # the chipset limits were already 45 W here: nothing to unlock
 install -m 644 "$D/win11-power-mode.service" /etc/systemd/system/win11-power-mode.service
 systemctl daemon-reload
