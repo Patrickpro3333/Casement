@@ -19,7 +19,7 @@ targets() {   # repo file <tab> where it is installed
         if [[ -x $f ]]; then printf '%s\t%s\n' "$f" "$HOME/.local/bin/$name"
         else echo "not built yet: $name (install.sh builds it)" >&2; fi
     done
-    for f in session-cover/tests/* smooth-boot/* boot-splash/* lightdm-theme/win11/* \
+    for f in smooth-boot/* boot-splash/* lightdm-theme/win11/* \
              phone-sudo/*.sh phone-sudo/*.conf power-mode/* ram/* sounds/*; do
         printf '%s\t%s\n' "$f" "$S/$f"
     done

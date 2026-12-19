@@ -1,5 +1,5 @@
 //! Test helper for session-cover on a nested X server: plays the greeter and the desktop, and checks the cover's
-//! behaviour. Used by session-cover/tests/run.sh.
+//! behaviour. Used by tests/session-cover.sh.
 //!   greeter | window | desktop DRAW BURN | managed-desktop   play that part until killed
 //!   top | count | screen                                     print what is on screen
 use std::ffi::CString;
