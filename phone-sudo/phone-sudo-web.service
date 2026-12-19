@@ -4,4 +4,4 @@ Description=Sudo for Claude web page (only the phones, over tailscale serve)
 Requires=phone-sudo-web.socket
 
 [Service]
-ExecStart=/usr/bin/python3 -I %h/.local/share/xfce-win11/phone-sudo/web.py
+ExecStart=%h/.local/bin/phone-sudo-web

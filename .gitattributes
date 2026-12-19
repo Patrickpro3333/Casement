@@ -1,0 +1,10 @@
+# GitHub's language bar counts Casement's programs, which are all Rust (rust/). These files are left out of it
+# because they can't be Rust:
+#   - the install scripts: the one-line install (curl ... | bash) has to start before Rust is installed, and the
+#     smaller installers and the container tests are run the same way;
+#   - the sign-in screen: LightDM's web greeter shows only web pages (HTML, JavaScript, CSS);
+#   - the GTK styles: GTK reads only CSS.
+*.sh                    linguist-detectable=false
+lightdm-theme/**        linguist-detectable=false
+config/gtk-3.0/gtk.css  linguist-detectable=false
+rust/src/style.css      linguist-detectable=false

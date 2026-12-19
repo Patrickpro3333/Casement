@@ -60,38 +60,37 @@ case $FAM in
 arch)
     CORE="xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfconf thunar xfce4-terminal xfce4-notifyd
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
-          python-gobject python-cairo python-xlib libwnck3 at-spi2-core libdbusmenu-gtk3 libpulse upower xdg-utils
-          xorg-server xorg-xrandr git curl sassc"
+          libwnck3 at-spi2-core libdbusmenu-gtk3 libpulse upower xdg-utils xorg-server xorg-xrandr git curl unzip sassc"
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
     BUILD="base-devel meson ninja libxfce4windowing"
-    APP_BUILD="gcc pkgconf gtk3 libwnck3 libcanberra libxtst libxcomposite" RUST="rust"
+    APP_BUILD="gcc pkgconf gtk3 libwnck3 libcanberra libxtst libxcomposite libxdamage" RUST="rust"
     install_pkgs() { sudo_ pacman -S --needed --noconfirm "$@"; }
     ;;
 debian)
     CORE="xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf thunar xfce4-terminal xfce4-notifyd
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
-          python3-gi python3-gi-cairo python3-cairo python3-xlib gir1.2-wnck-3.0 gir1.2-atspi-2.0
-          gir1.2-dbusmenu-gtk3-0.4 pulseaudio-utils upower xdg-utils x11-xserver-utils xserver-xorg libglib2.0-bin
-          procps git curl sassc"
+          libwnck-3-0 at-spi2-core libdbusmenu-gtk3-4 pulseaudio-utils upower xdg-utils x11-xserver-utils xserver-xorg
+          libglib2.0-bin procps git curl unzip sassc"
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk2-engines-murrine"
     BUILD="build-essential patch meson ninja-build pkg-config libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev
            libxfce4util-dev libxfce4windowing-0-dev libx11-dev libxi-dev gettext"
-    APP_BUILD="build-essential pkg-config libgtk-3-dev libwnck-3-dev libcanberra-dev libxtst-dev libxcomposite-dev" RUST="cargo rustc"
+    APP_BUILD="build-essential pkg-config libgtk-3-dev libwnck-3-dev libcanberra-dev libxtst-dev libxcomposite-dev libxdamage-dev" RUST="cargo rustc"
     install_pkgs() { sudo_ env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"; }
     ;;
 fedora)
     CORE="xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfconf Thunar xfce4-terminal xfce4-notifyd
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
-          python3-gobject python3-cairo python3-xlib libwnck3 at-spi2-core libdbusmenu-gtk3 pulseaudio-utils upower
-          xdg-utils xrandr xorg-x11-server-Xorg procps-ng git curl sassc"
+          libwnck3 at-spi2-core libdbusmenu-gtk3 pulseaudio-utils upower xdg-utils xrandr xorg-x11-server-Xorg procps-ng
+          git curl unzip sassc"
     EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-murrine-engine"
     BUILD="gcc-c++ patch meson ninja-build pkgconf-pkg-config gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
            libxfce4windowing-devel libX11-devel libXi-devel gettext"
-    APP_BUILD="gcc pkgconf-pkg-config gtk3-devel libwnck3-devel libcanberra-devel libXtst-devel libXcomposite-devel" RUST="cargo rust"
+    APP_BUILD="gcc pkgconf-pkg-config gtk3-devel libwnck3-devel libcanberra-devel libXtst-devel libXcomposite-devel libXdamage-devel" RUST="cargo rust"
     install_pkgs() { sudo_ dnf install -y "$@"; }
     ;;
 esac
 
+APP=rust/target/release   # Casement's programs, once built (inside the Casement folder)
 plugin_dir() { echo "$(pkg-config --variable=libdir libxfce4panel-2.0 2>/dev/null || echo /usr/lib)/xfce4/panel/plugins"; }
 
 # ---------- uninstall ----------
@@ -99,7 +98,7 @@ if [[ $UNINSTALL == 1 ]]; then
     SRC=$DEST; [[ -f $(dirname "$(readlink -f "${BASH_SOURCE[0]:-x}")")/link.sh ]] && SRC=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
     if [[ -f $HOME/.config/casement-lxqt-backup.tar.gz ]]; then
         step "Putting your LXQt settings from before Casement back"
-        run python3 "$SRC/bin/casement-lxqt-setup" --undo
+        run "$SRC/$APP/casement-lxqt-setup" --undo
     fi
     step "Removing Casement's files from your account"
     while IFS= read -r -d '' l; do
@@ -119,17 +118,7 @@ if [[ $UNINSTALL == 1 ]]; then
     # the sign-in screen no longer remembers Casement as your session (the installer chose it for you)
     u=${USER:-$(id -un)}
     if [[ -f /var/lib/AccountsService/users/$u ]]; then
-        sudo_ python3 - "/var/lib/AccountsService/users/$u" <<'PY' || true
-import configparser, sys
-f = sys.argv[1]
-c = configparser.ConfigParser(interpolation=None); c.optionxform = str
-c.read(f)
-if c.has_section("User"):
-    for k in ("XSession", "Session"):
-        if c.get("User", k, fallback="") == "casement":
-            c.remove_option("User", k)
-    with open(f, "w") as out: c.write(out, space_around_delimiters=False)
-PY
+        sudo_ sed -i '/^\[User\]/,/^\[/{/^X\{0,1\}Session=casement$/d}' "/var/lib/AccountsService/users/$u" || true
     fi
     if grep -qsx 'Session=casement' "$HOME/.dmrc"; then run rm -f "$HOME/.dmrc"; fi
     if grep -qs '^Session=/usr/share/xsessions/casement.desktop' /var/lib/sddm/state.conf; then
@@ -139,7 +128,7 @@ PY
     [[ -f $pd/libdocklike.so.before-casement ]] && sudo_ mv "$pd/libdocklike.so.before-casement" "$pd/libdocklike.so"
     if [[ -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf ]]; then
         sudo_ rm -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf /usr/local/lib/win11/greeter-setup /usr/local/bin/session-cover
-        [[ -x $SRC/bin/win11-login.sh ]] && sudo_ "$SRC/bin/win11-login.sh" disable || true
+        [[ -x $SRC/$APP/win11-login ]] && sudo_ "$SRC/$APP/win11-login" disable || true
     fi
     note "Casement is removed. Installed packages, themes, icons and fonts stay; remove them with your package manager"
     note "and from ~/.themes, ~/.local/share/icons, ~/.local/share/fonts if you like. The folder $DEST stays too."
@@ -197,13 +186,7 @@ if [[ -d $HOME/.local/share/icons/We10XOS-cursors || -d $HOME/.icons/We10XOS-cur
 else from_author "We10XOS cursors" https://github.com/yeyushengfan258/We10XOS-cursors "./install.sh"; fi
 if compgen -G "$HOME/.local/share/fonts/Selawik/*.ttf" >/dev/null; then note "Selawik font: already there"
 else run curl -fsSL -o "$TMP/selawik.zip" "$SELAWIK_URL" &&
-     run python3 -c "
-import os, sys, zipfile
-dst = os.path.expanduser('~/.local/share/fonts/Selawik'); os.makedirs(dst, exist_ok=True)
-with zipfile.ZipFile(sys.argv[1]) as z:
-    for n in z.namelist():
-        if n.lower().endswith('.ttf'):
-            open(os.path.join(dst, os.path.basename(n)), 'wb').write(z.read(n))" "$TMP/selawik.zip" &&
+     run unzip -joqC "$TMP/selawik.zip" '*.ttf' -d "$HOME/.local/share/fonts/Selawik" &&
      run fc-cache -f "$HOME/.local/share/fonts" || note "couldn't install the Selawik font (no internet?): run this installer again later"
 fi
 
@@ -243,7 +226,7 @@ if [[ $EXTRAS == 1 ]]; then
 fi
 
 new_enough() { [[ $(printf '%s\n' 1.80 "$("$1" --version 2>/dev/null | awk '{print $2}')" | sort -V | head -1) == 1.80 ]]; }
-build_app() {   # the desktop app, in Rust; where it can't be built, the Python version runs instead
+build_app() {   # all of Casement's programs, in Rust
     local cargo=cargo
     # shellcheck disable=SC2086
     install_pkgs $APP_BUILD >/dev/null || return 1
@@ -257,14 +240,14 @@ build_app() {   # the desktop app, in Rust; where it can't be built, the Python 
     note "building it (a few minutes the first time)"
     run "$cargo" build --release --locked --quiet --manifest-path "$SRC/rust/Cargo.toml"
 }
-step "Building the Start menu, taskbar pop-ups and switcher (Rust)"
-build_app || note "couldn't build it here: the Python version runs instead"
+step "Building Casement's programs (Rust)"
+build_app || die "Casement's programs couldn't be built (see above). Run this installer again; if it fails again, open an issue at $REPO/issues and paste the last lines."
 
 step "Linking Casement's files into your account"
 run bash "$SRC/link.sh"
 
 step "The \"Casement\" choice on the sign-in screen"
-sudo_ install -m 755 "$SRC/bin/casement-session" /usr/local/bin/casement-session
+sudo_ install -m 755 "$SRC/$APP/casement-session" /usr/local/bin/casement-session
 if [[ $DRY == 1 ]]; then echo "   would write: /usr/share/xsessions/casement.desktop"
 else sudo tee /usr/share/xsessions/casement.desktop >/dev/null <<'EOF'
 [Desktop Entry]
@@ -283,10 +266,10 @@ if [[ $SIGNIN == 1 ]]; then
     # the sign-in screen can't read your home folder: its copy of the theme gets its own fonts
     run mkdir -p "$HOME/.local/share/xfce-win11/lightdm-theme/win11/fonts"
     run bash -c "cp '$HOME'/.local/share/fonts/Selawik/*.ttf '$HOME/.local/share/xfce-win11/lightdm-theme/win11/fonts/'"
-    sudo_ "$SRC/bin/win11-login.sh" install
-    sudo_ "$SRC/bin/win11-login.sh" enable
-    sudo_ install -D -m 755 "$SRC/session-cover/session-cover" /usr/local/bin/session-cover
-    sudo_ install -D -m 755 "$SRC/smooth-boot/greeter-setup" /usr/local/lib/win11/greeter-setup
+    sudo_ "$SRC/$APP/win11-login" install
+    sudo_ "$SRC/$APP/win11-login" enable
+    sudo_ install -D -m 755 "$SRC/$APP/session-cover" /usr/local/bin/session-cover
+    sudo_ install -D -m 755 "$SRC/$APP/greeter-setup" /usr/local/lib/win11/greeter-setup
     sudo_ install -D -m 644 "$SRC/smooth-boot/lightdm-session-cover.conf" /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf
     sudo_ systemctl enable --force lightdm.service
     note "the new sign-in screen shows from the next restart"
@@ -294,7 +277,7 @@ fi
 
 if [[ $LXQT == 1 ]]; then
     step "Setting up LXQt (your LXQt settings from before are kept for --uninstall)"
-    run python3 "$SRC/bin/casement-lxqt-setup"
+    run "$SRC/$APP/casement-lxqt-setup"
 fi
 
 step "Your XFCE settings"
@@ -315,16 +298,12 @@ preselect_session() {
     u=${USER:-$(id -un)}; f=/var/lib/AccountsService/users/$u
     if [[ -d /var/lib/AccountsService/users ]]; then   # GDM, LightDM and others read the user's session from here
         PRESELECTED=1
-        sudo_ python3 - "$f" <<'PY' || true
-import configparser, os, sys
-f = sys.argv[1]
-c = configparser.ConfigParser(interpolation=None); c.optionxform = str
-c.read(f)
-if not c.has_section("User"): c.add_section("User")
-c.set("User", "XSession", "casement"); c.set("User", "Session", "casement")
-with open(f, "w") as out: c.write(out, space_around_delimiters=False)
-os.chmod(f, 0o600)
-PY
+        if sudo test -f "$f" && sudo grep -q '^\[User\]' "$f"; then   # in [User], replacing any earlier choice
+            sudo_ sed -i -e '/^\[User\]/,/^\[/{/^X\{0,1\}Session=/d}' -e 's/^\[User\]$/[User]\nXSession=casement\nSession=casement/' "$f" || true
+        else
+            sudo_ sh -c 'printf "[User]\nXSession=casement\nSession=casement\n" >> "$1"' sh "$f" || true
+        fi
+        sudo_ chmod 600 "$f" || true
     fi
     if command -v lightdm >/dev/null 2>&1; then
         PRESELECTED=1

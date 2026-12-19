@@ -1,5 +1,0 @@
-#!/bin/sh
-# LightDM runs this as root before each sign-in screen. It must always succeed, or the sign-in screen does not start.
-# Starts the Welcome cover in the background: it waits, and covers the moment the sign-in screen closes.
-setsid -f /usr/local/bin/session-cover --wait </dev/null >/dev/null 2>&1
-exit 0

@@ -9,10 +9,10 @@ R=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 declare -A IMAGE=([ubuntu]=docker.io/library/ubuntu:24.04 [lxqt]=docker.io/library/ubuntu:24.04 [fedora]=registry.fedoraproject.org/fedora:latest
                   [arch]=docker.io/library/archlinux:latest)
 declare -A PREP=(
-  [ubuntu]="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo ca-certificates xvfb xauth ffmpeg >/dev/null"
-  [lxqt]="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo ca-certificates xvfb xauth dbus-x11 lxqt-core openbox qterminal ffmpeg >/dev/null"
-  [fedora]="dnf install -y -q sudo xorg-x11-server-Xvfb xorg-x11-xauth dbus-tools ffmpeg-free >/dev/null"
-  [arch]="pacman-key --init >/dev/null && pacman-key --populate >/dev/null && pacman -Syu --noconfirm --needed sudo xorg-server-xvfb xorg-xauth ffmpeg >/dev/null")
+  [ubuntu]="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo ca-certificates xvfb xauth x11-utils ffmpeg >/dev/null"
+  [lxqt]="apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo ca-certificates xvfb xauth dbus-x11 lxqt-core openbox qterminal x11-utils ffmpeg >/dev/null"
+  [fedora]="dnf install -y -q sudo xorg-x11-server-Xvfb xorg-x11-xauth dbus-tools xwininfo ffmpeg-free >/dev/null"
+  [arch]="pacman-key --init >/dev/null && pacman-key --populate >/dev/null && pacman -Syu --noconfirm --needed sudo xorg-server-xvfb xorg-xauth xorg-xwininfo ffmpeg >/dev/null")
 
 for sys in "${@:-ubuntu lxqt fedora arch}"; do
   for s in $sys; do
