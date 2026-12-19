@@ -9,11 +9,16 @@
 //! Shortcuts call these through ~/.local/bin/win11, which reaches the running app over D-Bus.
 //! This is the Rust port of bin/win11-quick-settings; commands not ported yet say so on stderr.
 
+mod apps;
 mod audio;
+mod clip;
 mod flyout;
 mod power;
+mod snip;
+mod start;
 mod statusicon;
 mod sys;
+mod tray;
 mod windows;
 mod wnck;
 mod x;
@@ -54,6 +59,10 @@ pub struct Qs {
     pub genmon: RefCell<Option<String>>,
     pub pulse_pending: Cell<bool>,
     pub wn: windows::State,
+    pub sn: snip::State,
+    pub st: start::State,
+    pub cb: clip::State,
+    pub tr: tray::State,
 }
 
 thread_local! { static QS: OnceCell<Rc<Qs>> = const { OnceCell::new() }; }
@@ -72,7 +81,7 @@ impl Qs {
             osd_timer: RefCell::default(), backlight: power::find_backlight(), battery: power::battery_device(),
             last_mode: RefCell::new(None), profiles, pm_note_id: Cell::new(0), pm_note_pending: Cell::new(false),
             pm_open_mode: RefCell::default(), button_pending: Cell::new(false), genmon: RefCell::default(),
-            pulse_pending: Cell::new(false), wn: Default::default(),
+            pulse_pending: Cell::new(false), wn: Default::default(), sn: Default::default(), st: Default::default(), cb: Default::default(), tr: Default::default(),
         });
         QS.with(|c| { let _ = c.set(q.clone()); });
         *q.last_mode.borrow_mut() = q.power_mode();
@@ -83,6 +92,7 @@ impl Qs {
             if let Some(args) = v.and_then(|v| v.get::<Vec<String>>()) { qs().dispatch(&args); }
         });
         app.add_action(&run);
+        q.watch_clipboard();
         let css = gtk::CssProvider::new();
         let _ = css.load_from_data(include_str!("style.css").as_bytes());
         if let Some(screen) = gdk::Screen::default() {
@@ -103,7 +113,7 @@ impl Qs {
         let win11 = sys::home(".local/bin/win11");
         let clip = q.add_tray("win11-clipboard", "Clipboard history", ("Open clipboard history", &[&win11, "--clipboard"]),
                               Some(&sys::home(".local/share/icons/win11-clipboard.svg")),
-                              Box::new(|| qs().dispatch(&["--clipboard".into()])));
+                              Box::new(|| qs().toggle_clipboard()));
         if !clip.has_icon() { clip.set_from_icon_name("edit-paste-symbolic"); } // our icon file isn't installed
         let _ = q.clip_tray.set(clip);
 
@@ -115,6 +125,7 @@ impl Qs {
         }
         wnck::set_client_type_pager();
         q.watch_pictures();
+        apps::watch_app_usage();
         q.refresh_tray();
         q.refresh_battery();
         q.refresh_brightness();
@@ -139,6 +150,12 @@ impl Qs {
             ["--minimize-others", ..] => self.minimize_all(true),
             ["--new-desktop", ..] => self.new_desktop(),
             ["--close-desktop", ..] => self.close_desktop(),
+            ["--snip", ..] => self.show_snip(),
+            ["--screenshot", ..] => self.full_screenshot(),
+            ["--quicklink", ..] => self.show_quicklink(),
+            ["--start", ..] => self.toggle_start(),
+            ["--clipboard", ..] => self.toggle_clipboard(),
+            ["--tray-overflow", rest @ ..] => self.toggle_overflow(&rest[..rest.len().min(4)]),
             [] => {}
             [cmd, ..] => eprintln!("win11-quick-settings: {cmd} is not in the Rust version yet"),
         }

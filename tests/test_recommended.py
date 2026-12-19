@@ -1,7 +1,7 @@
 # Tests for the Start menu's Recommended (most-opened apps) in win11-quick-settings, without starting the app.
 # Run: python3 -I ~/.local/share/xfce-win11/start-menu-tests/test_recommended.py
 import importlib.machinery, importlib.util, json, os, sys, tempfile
-path = os.path.expanduser("~/.local/bin/win11-quick-settings")
+path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "bin", "win11-quick-settings")
 loader = importlib.machinery.SourceFileLoader("qs", path)
 qs = importlib.util.module_from_spec(importlib.util.spec_from_loader("qs", loader)); loader.exec_module(qs)
 tmp = tempfile.mkdtemp(); qs.USAGE_FILE = os.path.join(tmp, "app-usage.json")

@@ -48,6 +48,9 @@ fn workspace_windows(include_minimized: bool) -> Vec<Window> {
         .filter(|w| is_task(w, true) && on_desktop(w, &screen) && (include_minimized || !w.is_minimized())).collect()
 }
 
+/// Where the shown windows are, top of the stack first (the Snipping Tool's window mode).
+pub fn shown_rects() -> Vec<Rect> { workspace_windows(false).iter().rev().map(visible_rect).collect() }
+
 fn work_area() -> Rect { let wa = workarea(); (wa.x(), wa.y(), wa.width(), wa.height()) }
 
 pub fn snap_zones() -> Vec<(&'static str, Rect)> {

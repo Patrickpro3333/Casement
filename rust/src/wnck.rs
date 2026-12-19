@@ -26,6 +26,7 @@ extern "C" {
     fn wnck_screen_get_workspace_count(s: *mut WnckScreen) -> c_int;
     fn wnck_screen_change_workspace_count(s: *mut WnckScreen, n: c_int);
     fn wnck_screen_get_showing_desktop(s: *mut WnckScreen) -> B;
+    fn wnck_screen_toggle_showing_desktop(s: *mut WnckScreen, show: B);
     fn wnck_window_get_xid(w: *mut WnckWindow) -> c_ulong;
     fn wnck_window_get_name(w: *mut WnckWindow) -> *const c_char;
     fn wnck_window_get_icon(w: *mut WnckWindow) -> *mut gtk::gdk_pixbuf::ffi::GdkPixbuf;
@@ -88,6 +89,7 @@ impl Screen {
     pub fn workspace_count(&self) -> i32 { unsafe { wnck_screen_get_workspace_count(self.p()) } }
     pub fn change_workspace_count(&self, n: i32) { unsafe { wnck_screen_change_workspace_count(self.p(), n) } }
     pub fn showing_desktop(&self) -> bool { unsafe { wnck_screen_get_showing_desktop(self.p()) != 0 } }
+    pub fn toggle_showing_desktop(&self, show: bool) { unsafe { wnck_screen_toggle_showing_desktop(self.p(), show.into_glib()) } }
     /// window-opened / window-closed
     pub fn connect_window(&self, signal: &str, f: impl Fn(&Window) + 'static) {
         self.connect_local(signal, false, move |v| { if let Ok(w) = v[1].get::<Window>() { f(&w) } None });

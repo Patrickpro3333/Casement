@@ -7,7 +7,7 @@
 APP="$HOME/.local/bin/win11-quick-settings"
 LOG="$HOME/.cache/win11-quick-settings.log"
 SESSION=${XDG_SESSION_ID:-}
-running() { pgrep -u "$(id -u)" -f "^(/usr/bin/)?python3? [^ ]*/win11-quick-settings( |\$)" >/dev/null; }
+running() { pgrep -u "$(id -u)" -f "^((/usr/bin/)?python3? )?[^ ]*/win11-quick-settings( |\$)" >/dev/null; }
 alive() {
     [ -z "$SESSION" ] && return 0
     state=$(loginctl show-session "$SESSION" -p State --value 2>/dev/null) || return 1

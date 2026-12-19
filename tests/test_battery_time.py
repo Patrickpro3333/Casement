@@ -1,7 +1,7 @@
 # Tests for the battery panel's time left (battery_info, typical_rate, note_rate) in win11-quick-settings.
 # Run: python3 -I ~/.local/share/xfce-win11/start-menu-tests/test_battery_time.py
 import importlib.machinery, importlib.util, os, sys, tempfile
-loader = importlib.machinery.SourceFileLoader("qs", os.path.expanduser("~/.local/bin/win11-quick-settings"))
+loader = importlib.machinery.SourceFileLoader("qs", os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "bin", "win11-quick-settings"))
 qs = importlib.util.module_from_spec(importlib.util.spec_from_loader("qs", loader)); loader.exec_module(qs)
 from gi.repository import GLib
 tmp = tempfile.mkdtemp(); qs.BATTERY_RATE = os.path.join(tmp, "battery-rate.json")

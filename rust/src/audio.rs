@@ -134,13 +134,13 @@ extern "C" {
 /// Plays the tick through libcanberra: the sample stays loaded in the sound server, so it starts
 /// at once; a new tick cuts off the previous one; while the volume moves fast it ticks at most every
 /// GAP, plus one last tick at the level it stops on.
-#[derive(Default)]
 struct Tick { ctx: Cell<Option<*mut c_void>>, props: Cell<*mut c_void>, opened: Cell<bool>,
               last: Cell<Option<std::time::Instant>>, trailing: Cell<bool> }
 
 const GAP: std::time::Duration = std::time::Duration::from_millis(120);
 
-thread_local! { static TICK: Tick = Tick { props: Cell::new(std::ptr::null_mut()), ..Default::default() }; }
+thread_local! { static TICK: Tick = Tick { ctx: Cell::new(None), props: Cell::new(std::ptr::null_mut()), opened: Cell::new(false),
+                                             last: Cell::new(None), trailing: Cell::new(false) }; }
 
 impl Tick {
     fn open(&self) -> Option<*mut c_void> {
