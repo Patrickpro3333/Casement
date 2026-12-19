@@ -265,7 +265,6 @@ The look also uses these, which are not included (get them from their authors):
 | Folder | What |
 |---|---|
 | `rust/` | all of Casement's programs: the taskbar/Start menu, the launcher, setup, the Welcome cover, phone-sudo |
-| `session-cover/` | tests for the Welcome cover |
 | `smooth-boot/`, `boot-splash/` | boot and sign-in hand-over fixes (system files, `sudo`) |
 | `lightdm-theme/win11/` | the sign-in screen |
 | `phone-sudo/` | the phone password page and its services |
@@ -273,7 +272,7 @@ The look also uses these, which are not included (get them from their authors):
 | `config/` | GTK styling for the taskbar buttons |
 | `autostart/` | start-up entries |
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
-| `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers |
+| `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers, and the Welcome cover tests |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
 | `docs/` | the screenshot at the top of this page |
 
@@ -281,7 +280,7 @@ The look also uses these, which are not included (get them from their authors):
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml        # every program (Start menu, battery panel, setup, phone page...)
-cargo build --release --examples --manifest-path rust/Cargo.toml && bash session-cover/tests/run.sh
+cargo build --release --examples --manifest-path rust/Cargo.toml && bash tests/session-cover.sh
                                                   # Welcome cover (needs Xephyr; opens a small window for ~40 s)
 bash tests/install-in-containers.sh               # the whole install, in fresh containers (needs podman)
 ```

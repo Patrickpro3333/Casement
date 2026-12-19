@@ -1,7 +1,7 @@
 #!/bin/bash
-# Tests for session-cover on a nested X server (Xephyr :7). Usage: bash run.sh [path to session-cover]
+# Tests for session-cover on a nested X server (Xephyr :7). Usage: bash tests/session-cover.sh [path to session-cover]
 # Shows a small extra window on the desktop for about 40 seconds. Build first: cargo build --release --examples
-S=$(dirname "$(readlink -f "$0")"); T=$S/../../rust/target/release; C=${1:-$T/session-cover}; FAKE=$T/examples/session-cover-fake
+S=$(dirname "$(readlink -f "$0")"); T=$S/../rust/target/release; C=${1:-$T/session-cover}; FAKE=$T/examples/session-cover-fake
 ERR=$(mktemp)
 F() { "$FAKE" "$@" 2>>$ERR; }
 cover_log() { journalctl -t session-cover --since "-${1}s" -o cat --no-pager | grep "complete after" | tail -1; }
