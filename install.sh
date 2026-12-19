@@ -113,6 +113,25 @@ if [[ $UNINSTALL == 1 ]]; then
     fi
     step "Removing the system parts (asks for your password)"
     sudo_ rm -f /usr/share/xsessions/casement.desktop /usr/local/bin/casement-session
+    # the sign-in screen no longer remembers Casement as your session (the installer chose it for you)
+    u=${USER:-$(id -un)}
+    if [[ -f /var/lib/AccountsService/users/$u ]]; then
+        sudo_ python3 - "/var/lib/AccountsService/users/$u" <<'PY' || true
+import configparser, sys
+f = sys.argv[1]
+c = configparser.ConfigParser(interpolation=None); c.optionxform = str
+c.read(f)
+if c.has_section("User"):
+    for k in ("XSession", "Session"):
+        if c.get("User", k, fallback="") == "casement":
+            c.remove_option("User", k)
+    with open(f, "w") as out: c.write(out, space_around_delimiters=False)
+PY
+    fi
+    if grep -qsx 'Session=casement' "$HOME/.dmrc"; then run rm -f "$HOME/.dmrc"; fi
+    if grep -qs '^Session=/usr/share/xsessions/casement.desktop' /var/lib/sddm/state.conf; then
+        sudo_ sed -i '/^Session=\/usr\/share\/xsessions\/casement.desktop$/d' /var/lib/sddm/state.conf || true
+    fi
     pd=$(plugin_dir)
     [[ -f $pd/libdocklike.so.before-casement ]] && sudo_ mv "$pd/libdocklike.so.before-casement" "$pd/libdocklike.so"
     if [[ -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf ]]; then
