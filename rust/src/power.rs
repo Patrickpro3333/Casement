@@ -270,7 +270,7 @@ pub fn xfconf_array(out: &str) -> Vec<String> {
     out.split_once("\n\n").map(|(_, rest)| rest.split_whitespace().map(str::to_string).collect()).unwrap_or_default()
 }
 
-/// Adds the battery/brightness button (a Generic Monitor, as xfce-win11-panel.sh builds it) to a taskbar
+/// Adds the battery/brightness button (a Generic Monitor, as xfce-win11-panel builds it) to a taskbar
 /// made without one, just before the clock, then reloads the panel. Only once: if you remove it, it stays removed.
 pub fn add_power_button_to_panel() {
     let done = home(".config/win11/power-button-added");
