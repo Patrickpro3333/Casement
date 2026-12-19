@@ -785,10 +785,17 @@ def power_button_plugin():
 
 def add_power_button_to_panel():
     """Adds the battery/brightness button (a Generic Monitor, as xfce-win11-panel.sh builds it) to a taskbar
-    made without one, just before the clock, then reloads the panel."""
+    made without one, just before the clock, then reloads the panel. Only once: if you remove it, it stays removed."""
+    done = os.path.expanduser("~/.config/win11/power-button-added")
+    if os.path.exists(done):
+        return
     out = run("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids")
     ids = [i for i in out.split("\n\n", 1)[-1].split()] if "\n\n" in out else []
-    if not ids or "33" in ids or "27" not in ids:   # no panel of ours to put it in
+    if not ids or "27" not in ids:   # no panel of ours to put it in
+        return
+    os.makedirs(os.path.dirname(done), exist_ok=True)
+    open(done, "w").close()
+    if "33" in ids:   # already on the taskbar
         return
     cache = os.path.join(POWER_DIR, "genmon.xml")
     os.makedirs(POWER_DIR, exist_ok=True)
@@ -1373,6 +1380,8 @@ class QuickSettings(Gtk.Application):
         # clipboard history (Win+V) gets its own taskbar icon, in the Windows 11 style
         self.clip_tray = self.add_tray("win11-clipboard", "Clipboard history", ("Open clipboard history", [os.path.expanduser("~/.local/bin/win11"), "--clipboard"]),
                                        os.path.expanduser("~/.local/share/icons/win11-clipboard.svg"), self.toggle_clipboard)
+        if not self.clip_tray.get_gicon() and not self.clip_tray.get_icon_name():
+            self.clip_tray.set_from_icon_name("edit-paste-symbolic")   # our icon file isn't installed: a standard one, not a blank slot
         # battery and brightness: one taskbar button (see write_power_button) and their own flyout
         self.mode = "volume"
         self.button_pending = False
