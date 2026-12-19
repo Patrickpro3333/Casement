@@ -5,9 +5,7 @@
 mode=$1 name=$2
 pass=0 fail=0
 ok() { if eval "$2"; then echo "  ok    $1"; pass=$((pass + 1)); else echo "  FAIL  $1"; fail=$((fail + 1)); fi; }
-shot() { python3 -c "
-import gi; gi.require_version('Gdk', '3.0'); from gi.repository import Gdk
-r = Gdk.get_default_root_window(); Gdk.pixbuf_get_from_window(r, 0, 0, r.get_width(), r.get_height()).savev('$1', 'png', [], [])"; }
+shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 -i :5 -frames:v 1 "$1"; }
 running() { pgrep -u "$(id -u)" -x "$1" >/dev/null; }
 
 export DISPLAY=:5
@@ -29,20 +27,8 @@ ffmpeg -loglevel error -f x11grab -framerate 12 -video_size 1920x1080 -i :5 -t 2
        -vf scale=1280:720 -c:v libvpx -b:v 1500k -an /tmp/$name.webm &
 rec=$!
 sleep 2;  shot /tmp/$name-desktop.png
-python3 - > /tmp/$name-windows.txt <<'PY'   # every mapped window, bottom to top, to explain anything odd on screen
-from Xlib import X, display
-d = display.Display()
-def walk(w, depth):
-    for c in w.query_tree().children:
-        a = c.get_attributes()
-        if a.map_state != X.IsViewable: continue
-        g = c.get_geometry(); t = c.translate_coords(d.screen().root, 0, 0)
-        try: cls = c.get_wm_class()
-        except Exception: cls = None
-        print(f"{'  ' * depth}{hex(c.id)} {g.width}x{g.height}+{-t.x}+{-t.y} override={a.override_redirect} class={cls} name={c.get_wm_name()!r}")
-        if depth < 1: walk(c, depth + 1)
-walk(d.screen().root, 0)
-PY
+# every mapped window, to explain anything odd on screen
+xwininfo -root -tree > /tmp/$name-windows.txt 2>&1 || true
 ~/.local/bin/win11 --start;    sleep 4; shot /tmp/$name-start.png
 ~/.local/bin/win11 --start;    sleep 2
 ~/.local/bin/win11 --toggle;   sleep 4; shot /tmp/$name-quick.png

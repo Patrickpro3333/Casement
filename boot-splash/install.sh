@@ -1,7 +1,7 @@
 #!/bin/bash
 # No black screens at startup, system part: keeps the boot splash until the sign-in screen takes over (needs both
 # files below), and installs the sign-in theme's fade-in. Run: sudo bash install.sh [theme-only | undo]
-# The Welcome cover (~/.local/bin/session-cover, from ~/.xprofile) needs no root.
+# The Welcome cover (session-cover, started by casement-session at sign-in) needs no root.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 theme=$here/../lightdm-theme/win11

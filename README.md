@@ -172,7 +172,7 @@ Your old settings are saved first, and removing Casement puts them back.
 
 ## What it does
 
-**Taskbar and Start menu** (one Rust/GTK program that runs in the background, in `rust/`; the installer builds it)
+**Taskbar and Start menu** (a Rust/GTK program that runs in the background; the installer builds it from `rust/`)
 - Start menu:
   - Pinned apps, All apps and search.
   - **Recommended**: lists your most-opened apps, counted each time an app's first window opens, wherever it was started from.
@@ -212,7 +212,7 @@ Your old settings are saved first, and removing Casement puts them back.
 
 `install.sh` uses `link.sh`. If you cloned the repository to change it, run `bash link.sh` yourself. It links
 every per-user file to your clone:
-- `bin/` goes to `~/.local/bin`, the start-up entries to `~/.config/autostart`, the taskbar style to
+- the built programs (`rust/target/release/`) go to `~/.local/bin`, the start-up entries to `~/.config/autostart`, the taskbar style to
   `~/.config/gtk-3.0`, and the other folders to `~/.local/share/xfce-win11/`.
 - The desktop then runs straight from this folder, so whatever you edit here is live at once and shows up in git.
 - An existing file that differs is kept as `<name>.before-link`.
@@ -220,9 +220,10 @@ every per-user file to your clone:
 
 The desktop runs whichever git branch is checked out, so switching branches switches your desktop too.
 
-The taskbar and Start menu program is written in Rust (`rust/`). After you change it, rebuild it:
-`cargo build --release --manifest-path rust/Cargo.toml`, then `bash link.sh` the first time. Until it has been
-built, `~/.local/bin/win11-quick-settings` points at the older Python version in `bin/`, which still works.
+All of Casement's programs are written in Rust, in `rust/`: the taskbar and Start menu (`src/main.rs`) and the
+small helpers (`src/bin/`: the `win11` launcher, `casement-setup`, the Welcome cover, phone-sudo and the rest).
+After you change one, rebuild: `cargo build --release --manifest-path rust/Cargo.toml`. Run `bash link.sh` after
+adding a new program.
 
 **Extras the installer leaves out**: tuned for one machine, or personal. They're run with `sudo`, and most take `undo`:
 - `smooth-boot/install.sh`: boot splash on the Intel driver from the start (Intel graphics, mkinitcpio, Limine).
@@ -241,8 +242,7 @@ You don't need to install any of this yourself; it's listed so you know what's a
 | What | Used for |
 |---|---|
 | XFCE 4.18 or newer (4.20 for the taskbar extras), X11, xfwm4 with compositing | everything |
-| Rust 1.80 or newer, `gtk3`, `libwnck3`, `libcanberra` (and their build headers) | building the taskbar program |
-| `python-gobject`, `libwnck3`, `python-xlib`, `python-cairo` | the Welcome cover and setup scripts |
+| Rust 1.80 or newer, `gtk3`, `libwnck3`, `libcanberra`, `libxdamage` (and their build headers) | building Casement's programs |
 | `xfce4-genmon-plugin` | the battery and brightness button |
 | `lightdm`, `lightdm-webkit2-greeter` | the sign-in screen |
 | `upower`, `power-profiles-daemon` | battery panel and power modes |
@@ -264,9 +264,8 @@ The look also uses these, which are not included (get them from their authors):
 
 | Folder | What |
 |---|---|
-| `rust/` | the taskbar/Start menu program |
-| `bin/` | the launcher, setup scripts, phone-sudo, and the older Python taskbar program |
-| `session-cover/` | the Welcome cover, with its tests |
+| `rust/` | all of Casement's programs: the taskbar/Start menu, the launcher, setup, the Welcome cover, phone-sudo |
+| `session-cover/` | tests for the Welcome cover |
 | `smooth-boot/`, `boot-splash/` | boot and sign-in hand-over fixes (system files, `sudo`) |
 | `lightdm-theme/win11/` | the sign-in screen |
 | `phone-sudo/` | the phone password page and its services |
@@ -274,21 +273,18 @@ The look also uses these, which are not included (get them from their authors):
 | `config/` | GTK styling for the taskbar buttons |
 | `autostart/` | start-up entries |
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
-| `tests/` | tests for the Start menu and battery panel |
+| `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
 | `docs/` | the screenshot at the top of this page |
 
 ### Tests
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml   # the taskbar/Start menu program
-python3 -I tests/test_recommended.py      # Python version: Start menu: Recommended
-python3 -I tests/test_battery_time.py     # battery panel: time left
-python3 -I tests/test_battery_icon.py     # battery icon, hiding it from the taskbar
-bash session-cover/tests/run.sh           # Welcome cover (needs Xephyr; opens a small window for ~40 s)
+cargo test --manifest-path rust/Cargo.toml        # every program (Start menu, battery panel, setup, phone page...)
+cargo build --release --examples --manifest-path rust/Cargo.toml && bash session-cover/tests/run.sh
+                                                  # Welcome cover (needs Xephyr; opens a small window for ~40 s)
+bash tests/install-in-containers.sh               # the whole install, in fresh containers (needs podman)
 ```
-
-The Python tests check `bin/win11-quick-settings` in this folder.
 
 ## License
 
