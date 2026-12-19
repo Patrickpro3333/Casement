@@ -6,6 +6,8 @@ Casement gives your Linux computer the Windows 11 taskbar, Start menu, quick set
 plus a Windows-style sign-in screen. Your own system stays as it is: after the install, "Casement" shows up as a
 choice on the sign-in screen, and you can remove it any time.
 
+![The Casement desktop: Start menu open above the Windows 11 style taskbar](docs/screenshot.png)
+
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
 
@@ -252,6 +254,7 @@ The look also uses these, which are not included (get them from their authors):
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
 | `tests/` | tests for the Start menu and battery panel |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
+| `docs/` | the screenshot at the top of this page |
 
 ### Tests
 
