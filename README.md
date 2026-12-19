@@ -14,15 +14,15 @@ choice on the sign-in screen, and you can remove it any time.
 ## Quick start
 
 1. **Open a terminal** (a window where you type commands). On most systems press **Ctrl+Alt+T**.
-2. **Copy this line, paste it, press Enter** (paste with **Ctrl+Shift+V**):
+2. **Copy this line, paste it, press Enter** (in a terminal, paste with **Ctrl+Shift+V**):
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
    ```
-3. **Sign out, then sign in again.** Casement is already chosen for you (see [First sign-in](#first-sign-in)).
+   If it asks for your password, type it and press Enter. You won't see anything while you type. That's normal.
+3. **Wait for `== Done`** (5 to 15 minutes). It asks no questions.
+4. **Sign out, then sign in again.** You're now in Casement (see [First sign-in](#first-sign-in) if not).
 
-That one line does everything: it asks no questions, updates your system, installs all the parts and sets up
-the look. It takes 5 to 15 minutes. If it says `curl: command not found`, or you'd like every step explained,
-use the guide below.
+Got `curl: command not found`? Or want every step explained? Use the step-by-step guide below.
 
 **On this page:** [Install](#install) · [First sign-in](#first-sign-in) · [Shortcuts](#keyboard-shortcuts) ·
 [Problems](#if-something-is-wrong) · [Update or remove](#update-or-remove) · [What it does](#what-it-does) ·
@@ -76,15 +76,26 @@ wget -qO- https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install
 It asks **nothing**. It updates your system, installs everything Casement needs (including the taskbar extras
 with window previews and End Task) and sets up the look. Wait until you see **== Done**.
 
-Want something different? Add one of these at the very end of the line, after `| bash -s --`:
+<details><summary>Extra choices (most people don't need these)</summary>
 
-| Add | What it does |
-|---|---|
-| `--dry-run` | shows every step without changing anything |
-| `--signin` | also installs the Windows-style sign-in screen (Arch-type systems only; it *replaces* your login screen) |
-| `--ask` | asks before the optional parts instead of installing them |
+Use one of these lines instead of the one above.
 
-For example: `curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --dry-run`
+Just show what it would do, and change nothing:
+```bash
+curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --dry-run
+```
+
+Also add the Windows-style sign-in screen (Arch, CachyOS, EndeavourOS, Manjaro only). It *replaces* your
+current sign-in screen:
+```bash
+curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --signin
+```
+
+Ask me before each optional part:
+```bash
+curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --ask
+```
+</details>
 
 ### First sign-in
 
@@ -113,7 +124,8 @@ Your old settings are saved first, and removing Casement puts them back.
 
 <details><summary>Technical notes</summary>
 
-- Casement runs on X11. On a Wayland-only system you still get the "Casement" choice; it starts an X11 session.
+- Casement needs X11, the older of Linux's two display systems (the newer one is Wayland). You don't have to
+  change anything: picking "Casement" at sign-in starts X11 for you.
 - The theme, icons, cursors and font are downloaded from their authors' GitHub pages during the install.
 - Built and used daily on CachyOS with XFCE 4.20. The installer is tested on Arch Linux with LXQt and Ubuntu
   24.04 with LXQt. Debian, Fedora, Linux Mint, Pop!_OS, Manjaro and EndeavourOS are supported but I haven't run
@@ -139,20 +151,24 @@ Your old settings are saved first, and removing Casement puts them back.
 
 | Problem | Fix |
 |---|---|
-| The look or taskbar is missing or plain | open a terminal in the Casement desktop and run `~/.local/bin/casement-setup`; it applies everything again |
-| A package wasn't found (for example `xfce4-docklike-plugin`) | the installer skips it and goes on; the taskbar then uses plain launchers. The package lists are at the top of `install.sh` |
-| The installer says your system isn't supported | see the note under *Step 1*; open an issue and say which system you use |
-| You want your old desktop back | *Update or remove*, below |
+| The look or taskbar is missing, or looks plain | open a terminal while in Casement and run `~/.local/bin/casement-setup`. It sets everything up again |
+| The installer says a package wasn't found | nothing to do. It skips that part and keeps going; the taskbar just has simpler app buttons |
+| The installer says your system isn't supported | Casement doesn't work on it yet. [Open an issue](https://github.com/Patrickpro3333/Casement/issues) and say which system you use |
+| Something else went wrong | run the install line again. If it still fails, [open an issue](https://github.com/Patrickpro3333/Casement/issues) and paste the last lines it printed |
+| You want your old desktop back | see *Remove*, just below |
 
 ## Update or remove
 
-- **Update:** run the install command from *Step 3* again.
+- **Update:** run the same install line again.
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash
+  ```
 - **Remove:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/Patrickpro3333/Casement/main/install.sh | bash -s -- --uninstall
   ```
-  This puts your old XFCE and LXQt settings back and removes the Casement sign-in choice. Installed packages,
-  themes and fonts stay; remove them with your package manager if you like.
+  This puts your old desktop settings back and takes "Casement" off the sign-in screen. The extra apps,
+  themes and fonts it installed stay on your computer; they don't change anything unless you use them.
 
 ## What it does
 
