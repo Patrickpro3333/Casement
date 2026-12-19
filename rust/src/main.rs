@@ -7,7 +7,6 @@
 //!   win11-quick-settings --mic-mute      toggle the microphone
 //!
 //! Shortcuts call these through ~/.local/bin/win11, which reaches the running app over D-Bus.
-//! This is the Rust port of bin/win11-quick-settings; commands not ported yet say so on stderr.
 
 mod apps;
 mod audio;
