@@ -13,7 +13,11 @@ CHECK=$([ "${1:-}" = --check ] && echo 1 || echo 0)
 
 targets() {   # repo file <tab> where it is installed
     local f
-    for f in bin/*; do printf '%s\t%s\n' "$f" "$HOME/.local/bin/${f#bin/}"; done
+    for f in bin/*; do
+        # the desktop app: its Rust build once install.sh has made one, else the Python version
+        [[ $f == bin/win11-quick-settings && -x rust/target/release/win11-quick-settings ]] && f=rust/target/release/win11-quick-settings
+        printf '%s\t%s\n' "$f" "$HOME/.local/bin/${f##*/}"
+    done
     for f in session-cover/session-cover session-cover/tests/* smooth-boot/* boot-splash/* lightdm-theme/win11/* \
              phone-sudo/*.py phone-sudo/*.sh phone-sudo/*.conf power-mode/* ram/* sounds/*; do
         printf '%s\t%s\n' "$f" "$S/$f"
@@ -32,6 +36,8 @@ while IFS=$'\t' read -r src dst; do
     abs=$R/$src
     if [ "$(readlink -f "$dst" 2>/dev/null)" = "$abs" ]; then
         linked=$((linked + 1)); continue                        # already points here
+    elif [ -L "$dst" ] && [[ $(readlink -f "$dst") == "$R"/* ]]; then
+        what="relinked"                                         # pointed at another file of this folder
     elif [ ! -e "$dst" ]; then
         what="new"; new=$((new + 1))
     elif cmp -s "$abs" "$dst"; then
