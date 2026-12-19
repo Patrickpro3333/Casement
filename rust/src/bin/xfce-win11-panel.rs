@@ -134,6 +134,8 @@ fn main() {
     ids.extend(["29", "30"]);
 
     arr("/panels/panel-1/plugin-ids", "int", &ids);
-    if !shell::quiet(C, &["-r"]) { println!("(the panel starts with these settings at the next XFCE sign-in)"); }
+    // only a running panel is restarted: with none, "xfce4-panel -r" becomes the panel itself and never returns
+    let running = !shell::output("pgrep", &["-u", &unsafe { libc::getuid() }.to_string(), "-x", C]).is_empty();
+    if !running || !shell::quiet(C, &["-r"]) { println!("(the panel starts with these settings when it next starts)"); }
     println!("taskbar built: {}", ids.join(" "));
 }
