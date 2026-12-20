@@ -660,6 +660,15 @@ impl Qs {
         *self.wn.min_saved.borrow_mut() = wins.iter().map(|w| w.xid() as u64).collect();
     }
 
+    /// The taskbar's far-right button: hides every window, and brings them back on the next press.
+    pub fn show_desktop(&self) {
+        let screen = Screen::get();
+        screen.force_update();
+        let all = screen.windows();
+        let hidden = self.wn.min_saved.borrow().iter().any(|xid| all.iter().any(|w| w.xid() as u64 == *xid && w.is_minimized()));
+        if hidden { self.restore_minimized() } else { self.minimize_all(false) }
+    }
+
     pub fn restore_minimized(&self) {
         let screen = Screen::get();
         screen.force_update();
