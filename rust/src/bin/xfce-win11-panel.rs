@@ -123,18 +123,9 @@ fn main() {
     q("/plugins/plugin-27/tooltip-format", "string", "%A, %d %B %Y");
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
-    // Windows 11 has no icon here: a thin strip that says "Show desktop" on hover. A launcher is always panel-sized
-    // and the panel's own plugin says more, so this is an image-only genmon (a blank 6px-wide picture) with a click command.
-    // blank 6x28 picture, the strip's width
-    const BLANK: &[u8] = &[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,6,0,0,0,28,8,6,0,0,0,66,129,206,181,0,0,0,15,73,68,65,84,40,207,99,96,24,5,163,96,104,2,0,2,188,0,1,109,146,29,116,0,0,0,0,73,69,78,68,174,66,96,130];
-    let strip = home.join(".cache/win11-showdesktop.png");
-    let _ = fs::write(&strip, BLANK);
-    q("/plugins/plugin-30", "string", "genmon");
-    q("/plugins/plugin-30/command", "string",
-      &format!("sh -c \"echo '<img>{}</img><click>{h}/.local/bin/win11 --show-desktop</click><tool>Show desktop</tool>'\"", strip.display()));
-    q("/plugins/plugin-30/text", "string", "");
-    q("/plugins/plugin-30/update-period", "int", "3600000");
-    q("/plugins/plugin-30/use-label", "bool", "false");
+    // Windows 11 draws nothing here, only "Show desktop" on hover (the panel's own plugin says more and draws an icon)
+    launcher(&pdir, 30, "win11-showdesktop.desktop", "Show desktop", &format!("{h}/.local/bin/win11 --show-desktop"), "");
+    q("/plugins/plugin-30/disable-tooltips", "bool", "false");
     ids.push("27");
     // XFCE's notification button (LXQt has its own notifications)
     if !std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().contains("LXQt") {
