@@ -127,8 +127,8 @@ fn main() {
     // and the panel's own plugin says more, so this is a text-less genmon with a click command.
     q("/plugins/plugin-30", "string", "genmon");
     q("/plugins/plugin-30/command", "string",
-      &format!("sh -c \"echo '<txt> </txt><click>{h}/.local/bin/win11 --show-desktop</click><tool>Show desktop</tool>'\""));
-    q("/plugins/plugin-30/font", "string", "Selawik 2");
+      &format!("sh -c \"echo '<txt>      </txt><click>{h}/.local/bin/win11 --show-desktop</click><tool>Show desktop</tool>'\""));
+    q("/plugins/plugin-30/font", "string", "Selawik 3");
     q("/plugins/plugin-30/text", "string", "");
     q("/plugins/plugin-30/update-period", "int", "3600000");
     q("/plugins/plugin-30/use-label", "bool", "false");
