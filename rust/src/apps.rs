@@ -157,6 +157,37 @@ pub fn watch_app_usage() {
 }
 
 /// How Windows 11 dates Recommended files: 5m ago, 3h ago, Yesterday at 9:41 PM, Dec 10.
+/// How Windows' Recent searches dates an app: Just now, 5 minutes ago, 6 hours ago, 1 day ago, 8 days ago.
+pub fn ago_text(secs: i64) -> String {
+    let (n, unit) = match secs.max(0) {
+        s if s < 60 => return "Just now".into(),
+        s if s < 3600 => (s / 60, "minute"),
+        s if s < 86_400 => (s / 3600, "hour"),
+        s => (s / 86_400, "day"),
+    };
+    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+}
+
+/// The apps opened most recently, newest first, as (desktop id, unix time): the Search panel's Recent searches,
+/// without the ones taken off it (hide_from_recent) since they were last opened.
+pub fn recent_ids(usage: &Map<String, Value>) -> Vec<(String, i64)> {
+    let mut v: Vec<(String, i64)> = usage.iter().filter_map(|(d, e)| {
+        let last = e.get("last")?.as_i64()?;
+        (last > 0 && last > e.get("hide").and_then(Value::as_i64).unwrap_or(0)).then(|| (d.clone(), last))
+    }).collect();
+    v.sort_by_key(|(_, t)| std::cmp::Reverse(*t));
+    v
+}
+
+/// Takes an app off Recent searches until it is opened again (its "last" time moves past "hide").
+pub fn hide_from_recent(did: &str) {
+    let mut usage = load_usage();
+    if let Some(e) = usage.get_mut(did) {
+        e["hide"] = e["last"].clone();
+        save_usage(&usage);
+    }
+}
+
 pub fn when_text(ts: i64, now: &glib::DateTime) -> String {
     let ago = (now.to_unix() - ts).max(0);
     if ago < 60 { return "Just now".into(); }
@@ -207,6 +238,21 @@ pub fn taskbar_pins(plugin: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_searches() {
+        assert_eq!(ago_text(30), "Just now");
+        assert_eq!(ago_text(60), "1 minute ago");
+        assert_eq!(ago_text(6 * 3600 + 5), "6 hours ago");
+        assert_eq!(ago_text(86_400), "1 day ago");
+        assert_eq!(ago_text(8 * 86_400 + 100), "8 days ago");
+        let usage: Map<String, Value> = serde_json::from_value(json!({
+            "a.desktop": {"n": 3, "last": 100}, "b.desktop": {"n": 1, "last": 300},
+            "c.desktop": {"n": 9, "last": 200, "hide": 200},   // taken off the list, not opened since
+            "d.desktop": {"n": 2, "last": 400, "hide": 200},   // taken off, then opened again
+            "e.desktop": {"n": 1, "last": 0}})).unwrap();
+        let ids: Vec<String> = recent_ids(&usage).into_iter().map(|(d, _)| d).collect();
+        assert_eq!(ids, ["d.desktop", "b.desktop", "a.desktop"]);
+    }
     #[test]
     fn launcher_without_exec_has_no_executable() {
         // QEMU's qemu.desktop has no Exec line: reading its program crashed the app at every window it opened

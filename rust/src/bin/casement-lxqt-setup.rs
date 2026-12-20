@@ -22,7 +22,7 @@ const ACCENT: &str = "#4cc2ff"; // Windows 11 dark-mode accent
 
 // Casement's shortcuts, in LXQt's naming (modifiers in its order: Shift, Control, Alt, Meta = the Windows key)
 const SHORTCUTS: [(&str, &str); 26] = [
-    ("Super_L", "--start"), ("Meta+S", "--start"), ("Alt+F1", "--start"), ("Alt+Tab", "--alttab"),
+    ("Super_L", "--start"), ("Meta+S", "--search"), ("Alt+F1", "--start"), ("Alt+Tab", "--alttab"),
     ("Shift+Alt+Tab", "--alttab --reverse"), ("Meta+Tab", "--taskview"), ("Meta+A", "--toggle"),
     ("Meta+V", "--clipboard"), ("Meta+X", "--quicklink"), ("Meta+Left", "--snap left"),
     ("Meta+Right", "--snap right"), ("Meta+Up", "--snap up"), ("Meta+Down", "--snap down"),

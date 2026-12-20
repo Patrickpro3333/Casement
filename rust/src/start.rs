@@ -31,7 +31,7 @@ fn user_entries() -> Entries {
 
 #[derive(Clone)]
 struct Ui { win: gtk::Window, search: gtk::SearchEntry, stack: gtk::Stack, pin_grid: gtk::Grid, rec_grid: gtk::Grid,
-            all_box: gtk::Box, recent_box: gtk::Grid, results: gtk::Box }
+            all_box: gtk::Box, recent_box: gtk::Grid, results: gtk::Box, bar: gtk::Box, line: gtk::Box, recents: gtk::Box }
 
 #[derive(Default)]
 pub struct State {
@@ -42,6 +42,8 @@ pub struct State {
     all_built: Cell<bool>,
     best: RefCell<Option<Rc<dyn Fn()>>>,
     menu: RefCell<Option<gtk::Menu>>,
+    search_mode: Cell<bool>,   // the window shows Search's layout (Recent searches), not Start's
+    closed_search: Cell<bool>, // the layout it had when it last closed
 }
 
 impl State { fn ui(&self) -> Option<Ui> { self.ui.borrow().clone() } }
@@ -98,14 +100,21 @@ fn recent_items(limit: usize) -> Vec<gtk::RecentInfo> {
 }
 
 impl Qs {
-    pub fn toggle_start(&self) {
+    pub fn toggle_start(&self) { self.toggle_menu(false) }
+
+    /// The Search button and Win+S: Start's window in Search's own layout (Recent searches), as in Windows 11.
+    pub fn toggle_search(&self) { self.toggle_menu(true) }
+
+    fn toggle_menu(&self, search: bool) {
         let st = &self.st;
-        if st.ui().is_some_and(|u| u.win.is_visible()) {
+        let open = st.ui().is_some_and(|u| u.win.is_visible());
+        if open && st.search_mode.get() == search {
             self.close_start();
             st.closed_at.set(None); // closed by this press itself: the next press may open it at once
-        } else if st.closed_at.get().map_or(true, |t| t.elapsed() > Duration::from_millis(350)) {
-            // (not the click that just closed it by focus loss)
-            self.show_start();
+        } else if open || st.closed_search.get() != search
+            || st.closed_at.get().map_or(true, |t| t.elapsed() > Duration::from_millis(350)) {
+            // (not the click that just closed this same layout by focus loss; the other button switches at once)
+            self.show_start(search);
         }
     }
 
@@ -113,6 +122,7 @@ impl Qs {
         if let Some(u) = self.st.ui().filter(|u| u.win.is_visible()) {
             u.win.hide();
             self.st.closed_at.set(Some(Instant::now()));
+            self.st.closed_search.set(self.st.search_mode.get());
         }
     }
 
@@ -133,11 +143,15 @@ impl Qs {
         }
     }
 
-    fn show_start(&self) {
+    fn show_start(&self, search: bool) {
         if self.st.ui().is_none() { self.prebuild_start(); }
         let Some(u) = self.st.ui() else { return };
+        self.st.search_mode.set(search);
         u.search.set_text("");
-        self.start_view("home");
+        if search { u.search.style_context().add_class("sr-search") } else { u.search.style_context().remove_class("sr-search") }
+        u.line.set_visible(search);
+        u.bar.set_visible(!search);
+        self.start_view(self.home_view());
         let wa = workarea();
         let height = START_H.min(wa.height() - 24);
         u.win.resize(START_W, height);
@@ -193,7 +207,17 @@ impl Qs {
         over.set_overlay_pass_through(&hint, true);
         let h = hint.clone();
         search.connect_changed(move |e| h.set_visible(e.text().is_empty()));
+        // Search's layout: a coloured line along the bottom of the box
+        let line = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["sr-line"]);
+        line.set_valign(gtk::Align::End);
+        line.set_margin_start(20);
+        line.set_margin_end(20);
+        line.set_size_request(-1, 2);
+        over.add_overlay(&line);
+        over.set_overlay_pass_through(&line, true);
         body.pack_start(&over, false, false, 0);
+        let real = glib::real_name().to_string_lossy().to_string();
+        let name = if !real.is_empty() && real != "Unknown" { real } else { glib::user_name().to_string_lossy().to_string() };
 
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::Crossfade);
@@ -233,6 +257,31 @@ impl Qs {
         scroll.add(&results);
         stack.add_named(&scroll, "search");
 
+        // Search's layout: Recent searches, with you and Settings on the right
+        let rec_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let title = css(gtk::Label::new(Some("Recent searches")), &["sr-title"]);
+        title.set_xalign(0.0);
+        head.pack_start(&title, true, true, 0);
+        let gear = act_button("preferences-system-symbolic", "Settings");
+        gear.connect_clicked(|_| { qs().close_start(); sys::spawn(&["xfce4-settings-manager"]); });
+        head.pack_end(&gear, false, false, 0);
+        let initial = css(gtk::Button::with_label(&name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()),
+                          &["sr-initial"]);
+        initial.set_relief(gtk::ReliefStyle::None);
+        initial.set_valign(gtk::Align::Center);
+        initial.set_tooltip_text(Some(&name));
+        initial.connect_clicked(|b| qs().sm_popup(user_entries(), b.upcast_ref(), Some((gdk::Gravity::SouthEast, gdk::Gravity::NorthEast)), None));
+        head.pack_end(&initial, false, false, 0);
+        rec_page.pack_start(&head, false, false, 0);
+        let recents = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        recents.set_margin_top(14);
+        let rscroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+        rscroll.set_hscrollbar_policy(gtk::PolicyType::Never);
+        rscroll.add(&recents);
+        rec_page.pack_start(&rscroll, true, true, 0);
+        stack.add_named(&rec_page, "recents");
+
         // bottom bar: you on the left, the power button on the right
         let bar = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["sm-bottom"]);
         bar.set_size_request(-1, 64);
@@ -240,8 +289,6 @@ impl Qs {
         user.set_relief(gtk::ReliefStyle::None);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         row.pack_start(&sm_avatar(32), false, false, 0);
-        let real = glib::real_name().to_string_lossy().to_string();
-        let name = if !real.is_empty() && real != "Unknown" { real } else { glib::user_name().to_string_lossy().to_string() };
         row.pack_start(&gtk::Label::new(Some(&name)), false, false, 0);
         user.add(&row);
         user.set_valign(gtk::Align::Center);
@@ -257,12 +304,92 @@ impl Qs {
         power.connect_clicked(|b| qs().sm_popup(power_entries(), b.upcast_ref(), Some((gdk::Gravity::North, gdk::Gravity::South)), None));
         bar.pack_end(&power, false, false, 0);
         outer.pack_end(&bar, false, false, 0);
-        Ui { win, search, stack, pin_grid, rec_grid, all_box, recent_box, results }
+        Ui { win, search, stack, pin_grid, rec_grid, all_box, recent_box, results, bar, line, recents }
+    }
+
+    /// The first page of the layout on screen: Start's Pinned and Recommended, or Search's Recent searches.
+    fn home_view(&self) -> &'static str { if self.st.search_mode.get() { "recents" } else { "home" } }
+
+    fn sr_fill_recents(&self) {
+        let Some(u) = self.st.ui() else { return };
+        clear(&u.recents);
+        let now = glib::DateTime::now_local().map(|d| d.to_unix()).unwrap_or(0);
+        let rows: Vec<_> = apps::recent_ids(&apps::load_usage()).into_iter()
+            .filter_map(|(d, t)| app_info(&d).filter(|a| a.should_show()).map(|a| (a, t))).take(10).collect();
+        for (info, last) in &rows { u.recents.pack_start(&self.sr_row(info, now - last), false, false, 0); }
+        if rows.is_empty() {
+            let l = css(gtk::Label::new(Some("Apps you open will show up here.")), &["sm-empty"]);
+            l.set_xalign(0.0);
+            l.set_margin_start(10);
+            u.recents.pack_start(&l, false, false, 0);
+        }
+        u.recents.show_all();
+    }
+
+    /// One app in Recent searches: its icon on a tile, name and kind, and how long ago; while the pointer is on it,
+    /// Pin/Unpin (to Start) and Remove take the place of the time.
+    fn sr_row(&self, info: &gio::DesktopAppInfo, ago: i64) -> gtk::EventBox {
+        let did = info.id().map(|s| s.to_string()).unwrap_or_default();
+        let ev = gtk::EventBox::new();
+        ev.add_events(gdk::EventMask::ENTER_NOTIFY_MASK | gdk::EventMask::LEAVE_NOTIFY_MASK);
+        let row = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["sr-item"]);
+        ev.add(&row);
+        let main = css(gtk::Button::new(), &["sr-main"]);
+        main.set_relief(gtk::ReliefStyle::None);
+        let bx = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+        let tile = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["sr-tile"]);
+        tile.set_size_request(40, 40);
+        tile.pack_start(&sm_icon(info.icon(), 26), true, true, 0);
+        bx.pack_start(&tile, false, false, 0);
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 1);
+        texts.set_valign(gtk::Align::Center);
+        texts.pack_start(&label(&info.display_name(), 40), false, false, 0);
+        let system = info.categories().is_some_and(|c| c.split(';').any(|c| c == "System" || c == "Settings"));
+        texts.pack_start(&css(label(if system { "System" } else { "App" }, 20), &["sm-sub"]), false, false, 0);
+        bx.pack_start(&texts, true, true, 0);
+        main.add(&bx);
+        let i = info.clone();
+        main.connect_clicked(move |_| qs().sm_launch(&i));
+        let i = info.clone();
+        main.connect_button_press_event(move |w, e| qs().sm_on_press(w.upcast_ref(), e, &|| qs().sm_app_menu(&i)));
+        row.pack_start(&main, true, true, 0);
+
+        let right = gtk::Stack::new();
+        right.set_valign(gtk::Align::Center);
+        right.set_margin_end(8);
+        right.add_named(&css(gtk::Label::new(Some(&apps::ago_text(ago))), &["sr-time"]), "when");
+        let acts = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        let pinned = self.sm_pins().contains(&did);
+        let pin = act_button(if pinned { "view-pin-off-symbolic" } else { "view-pin-symbolic" },
+                             if pinned { "Unpin from Start" } else { "Pin to Start" });
+        let d = did.clone();
+        pin.connect_clicked(move |_| { qs().sm_set_pin(&d, !pinned, false); qs().sr_fill_recents(); });
+        acts.pack_start(&pin, false, false, 0);
+        let remove = act_button("window-close-symbolic", "Remove from Recent searches");
+        remove.connect_clicked(move |_| { apps::hide_from_recent(&did); qs().sr_fill_recents(); });
+        acts.pack_start(&remove, false, false, 0);
+        right.add_named(&acts, "actions");
+        row.pack_end(&right, false, false, 0);
+
+        let (r, s) = (row.clone(), right.clone());
+        ev.connect_enter_notify_event(move |_, _| {
+            r.style_context().add_class("sr-hover");
+            s.set_visible_child_name("actions");
+            glib::Propagation::Proceed
+        });
+        ev.connect_leave_notify_event(move |_, e| {
+            if e.detail() != gdk::NotifyType::Inferior { // (not when moving onto the row's own buttons)
+                row.style_context().remove_class("sr-hover");
+                right.set_visible_child_name("when");
+            }
+            glib::Propagation::Proceed
+        });
+        ev
     }
 
     fn start_view(&self, name: &str) {
         let Some(u) = self.st.ui() else { return };
-        match name { "all" => self.sm_fill_all(), "recent" => self.sm_fill_recent(&u.recent_box, 30, 2), _ => {} }
+        match name { "all" => self.sm_fill_all(), "recent" => self.sm_fill_recent(&u.recent_box, 30, 2), "recents" => self.sr_fill_recents(), _ => {} }
         u.stack.set_visible_child_name(name);
         let Some(child) = u.stack.visible_child() else { return };
         let scrolls: Vec<gtk::Widget> = if child.is::<gtk::ScrolledWindow>() { vec![child] }
@@ -433,7 +560,7 @@ impl Qs {
         let text = entry.text().trim().to_string();
         if text.is_empty() {
             *self.st.best.borrow_mut() = None;
-            if u.stack.visible_child_name().as_deref() == Some("search") { self.start_view("home"); }
+            if u.stack.visible_child_name().as_deref() == Some("search") { self.start_view(self.home_view()); }
             return;
         }
         let bx = &u.results;
@@ -497,7 +624,7 @@ impl Qs {
         let Some(u) = self.st.ui() else { return glib::Propagation::Proceed };
         if e.keyval() == k::Escape {
             if !u.search.text().is_empty() { u.search.set_text(""); }
-            else if u.stack.visible_child_name().as_deref() != Some("home") { self.start_view("home"); }
+            else if u.stack.visible_child_name().as_deref() != Some(self.home_view()) { self.start_view(self.home_view()); }
             else { self.close_start(); }
             return glib::Propagation::Stop;
         }
@@ -567,6 +694,16 @@ impl Qs {
 
 fn save_pins(pins: &[String]) {
     let _ = sys::write_atomic(&pin_file(), serde_json::to_string_pretty(pins).unwrap_or_default().as_bytes());
+}
+
+/// A small icon-only button (Recent searches: Pin, Remove, Settings).
+fn act_button(icon: &str, tip: &str) -> gtk::Button {
+    let b = css(gtk::Button::new(), &["sr-act"]);
+    b.set_relief(gtk::ReliefStyle::None);
+    b.add(&gtk::Image::from_pixbuf(sym_pixbuf(icon, 16).as_ref()));
+    b.set_tooltip_text(Some(tip));
+    b.set_valign(gtk::Align::Center);
+    b
 }
 
 fn rec_grid_new() -> gtk::Grid {
