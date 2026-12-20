@@ -113,7 +113,8 @@ fn shortcuts(c: &mut Ini, win11: &str, bin: &str) {
 fn undo(cfg: &Path, backup: &Path) -> std::io::Result<()> {
     if !backup.exists() { println!("No Casement LXQt backup: nothing to put back."); return Ok(()); }
     for rel in FILES.iter().chain(&MADE) { let _ = fs::remove_file(cfg.join(rel)); } // files that didn't exist before: gone
-    if !Command::new("tar").arg("-xzf").arg(backup).arg("-C").arg(cfg).status()?.success() {
+    let empty = fs::metadata(backup).map_or(false, |m| m.len() == 0);
+    if !empty && !Command::new("tar").arg("-xzf").arg(backup).arg("-C").arg(cfg).status()?.success() {
         return Err(std::io::Error::other("could not unpack the backup"));
     }
     fs::remove_file(backup)?;
@@ -126,7 +127,9 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     let wall = home.join(".local/share/xfce-win11/lightdm-theme/win11/bg.png");
     if !backup.exists() {
         let have: Vec<&str> = FILES.iter().copied().filter(|r| cfg.join(r).exists()).collect();
-        if !Command::new("tar").arg("-czf").arg(backup).arg("-C").arg(cfg).args(&have).status()?.success() {
+        if have.is_empty() { // tar refuses an empty archive; an empty file says "there was nothing before"
+            fs::write(backup, b"")?;
+        } else if !Command::new("tar").arg("-czf").arg(backup).arg("-C").arg(cfg).args(&have).status()?.success() {
             return Err(std::io::Error::other("could not back up the LXQt settings"));
         }
     }
