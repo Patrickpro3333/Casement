@@ -12,6 +12,8 @@ ok "Win11 icons + Fluent icons"       '[ -d ~/.local/share/icons/Win11-dark ] &&
 ok "We10XOS cursors"                  '[ -d ~/.local/share/icons/We10XOS-cursors ] || [ -d ~/.icons/We10XOS-cursors ]'
 ok "Selawik font"                     'fc-list | grep -q -i selawik'
 ok "battery/brightness plugin"        'plugins | grep -q libgenmon'
+if plugins | grep -q 'libsystray.so.before-casement'; then echo "  info  tray: patched (^ on the left)"
+else echo "  info  tray: standard (^ on the right)"; fi
 if plugins | grep -q 'libdocklike.so.before-casement'; then echo "  info  Docklike: patched build installed"
 elif plugins | grep -q libdocklike.so; then echo "  info  Docklike: standard (system too old for the patch)"
 else echo "  info  Docklike: not available, plain launchers stand in"; fi

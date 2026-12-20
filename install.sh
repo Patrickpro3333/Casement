@@ -64,6 +64,7 @@ arch)
     EXTRA="network-manager-applet xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
     BUILD="base-devel meson ninja libxfce4windowing"
     APP_BUILD="gcc pkgconf gtk3 libwnck3 libcanberra libxtst libxcomposite libxdamage" RUST="rust"
+    TRAY_BUILD="base-devel meson ninja xfce4-dev-tools glib2-devel libdbusmenu-gtk3 garcon exo libwnck3 libxfce4windowing"
     install_pkgs() { sudo_ pacman -S --needed --noconfirm "$@"; }
     ;;
 debian)
@@ -75,6 +76,9 @@ debian)
     BUILD="build-essential patch meson ninja-build pkg-config libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev
            libxfce4util-dev libxfce4windowing-0-dev libx11-dev libxi-dev gettext"
     APP_BUILD="build-essential pkg-config libgtk-3-dev libwnck-3-dev libcanberra-dev libxtst-dev libxcomposite-dev libxdamage-dev" RUST="cargo rustc"
+    TRAY_BUILD="build-essential patch pkg-config intltool gettext libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev libxfce4util-dev
+                libxfconf-0-dev libgarcon-1-dev libgarcon-gtk3-1-dev libexo-2-dev libwnck-3-dev libdbusmenu-gtk3-dev libx11-dev
+                libxext-dev libglib2.0-dev-bin meson ninja-build xfce4-dev-tools libxfce4windowing-0-dev"
     install_pkgs() { sudo_ env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"; }
     ;;
 fedora)
@@ -86,6 +90,9 @@ fedora)
     BUILD="gcc-c++ patch meson ninja-build pkgconf-pkg-config gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
            libxfce4windowing-devel libX11-devel libXi-devel gettext"
     APP_BUILD="gcc pkgconf-pkg-config gtk3-devel libwnck3-devel libcanberra-devel libXtst-devel libXcomposite-devel libXdamage-devel" RUST="cargo rust"
+    TRAY_BUILD="gcc patch meson ninja-build pkgconf-pkg-config gettext gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
+                xfconf-devel garcon-devel exo-devel libwnck3-devel libdbusmenu-gtk3-devel libxfce4windowing-devel xfce4-dev-tools
+                glib2-devel libX11-devel libXext-devel"
     install_pkgs() { sudo_ dnf install -y "$@"; }
     ;;
 esac
@@ -126,6 +133,7 @@ if [[ $UNINSTALL == 1 ]]; then
     fi
     pd=$(plugin_dir)
     [[ -f $pd/libdocklike.so.before-casement ]] && sudo_ mv "$pd/libdocklike.so.before-casement" "$pd/libdocklike.so"
+    [[ -f $pd/libsystray.so.before-casement ]] && sudo_ mv "$pd/libsystray.so.before-casement" "$pd/libsystray.so"
     if [[ -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf ]]; then
         sudo_ rm -f /etc/xdg/lightdm/lightdm.conf.d/60-session-cover.conf /usr/local/lib/win11/greeter-setup /usr/local/bin/session-cover
         [[ -x $SRC/$APP/win11-login ]] && sudo_ "$SRC/$APP/win11-login" disable || true
@@ -201,14 +209,19 @@ else run curl -fsSL -o "$TMP/selawik.zip" "$SELAWIK_URL" &&
      run fc-cache -f "$HOME/.local/share/fonts" || note "couldn't install the Selawik font (no internet?): run this installer again later"
 fi
 
-build_docklike() {   # the patched Docklike plugin; on any failure the system's own Docklike stays
-    local d=$TMP/xfce4-docklike-plugin-0.5.1 pd ver
-    case $FAM in   # from the package manager: "xfce4-panel --version" needs a screen (not there over SSH)
+panel_version() {   # e.g. 4.20.9, from the package manager: "xfce4-panel --version" needs a screen (not there over SSH)
+    local ver
+    case $FAM in
         arch)   ver=$(pacman -Q xfce4-panel 2>/dev/null | awk '{print $2}') ;;
         debian) ver=$(dpkg-query -W -f '${Version}' xfce4-panel 2>/dev/null) ;;
         fedora) ver=$(rpm -q --qf '%{VERSION}' xfce4-panel 2>/dev/null) ;;
     esac
-    ver=$(grep -o -m1 '[0-9]\+\.[0-9]\+' <<< "$ver" | head -1)
+    grep -o -m1 '[0-9]\+\.[0-9]\+\.[0-9]\+' <<< "${ver#*:}" | head -1
+}
+
+build_docklike() {   # the patched Docklike plugin; on any failure the system's own Docklike stays
+    local d=$TMP/xfce4-docklike-plugin-0.5.1 pd ver
+    ver=$(panel_version); ver=${ver%.*}
     if [[ $(printf '%s\n' 4.20 "${ver:-0}" | sort -V | head -1) != 4.20 ]]; then
         note "needs XFCE 4.20 or newer (this system has ${ver:-an older one}): the standard taskbar buttons stay"; return 0
     fi
@@ -231,9 +244,54 @@ build_docklike() {   # the patched Docklike plugin; on any failure the system's 
     fi
     note "patched Docklike installed (run this installer again after a Docklike update)"
 }
+# XFCE's archive has no checksum files: the SHA-256 of every release of the series Casement patches
+declare -A PANEL_SHA=(
+    [4.18.0]=be80023fd546587831bab25ded15ae4c9e346289a75744b6ba4cf4ee53794710 [4.18.1]=f1fd58097d231c1dbbe825c2eafd7a798564bbc39b7ba3e0000833f510e8ce72
+    [4.18.2]=7c6c9c38da9f8bdedad7cd64217e42a7ba40e7e3502513c23f121b8038e57dc1 [4.18.3]=4ae0b8615c9811194bbda0172a63567ed7fdb5519ea48f7a4637f4e6e5365e1b
+    [4.18.4]=32304f82094ea3779741f968dc851032d8790eb78f3aa01676520b96cfacfb54 [4.18.5]=b20e0d10cc5149a601d8eee07373efb446ea3e179dd032ed8ddb5782e3f9e7cb
+    [4.18.6]=21337161f58bb9b6e42760cb6883bc79beea27882aa6272b61f0e09d750d7c62
+    [4.20.0]=ff33cd5f5d16c2193fe305f4878d82cd8d2feea92f2594bcd27b2b5c392d43b8 [4.20.1]=5a7c8097527555640ab3d00307505c7c1b7302d11d92874f88842ea969483519
+    [4.20.2]=2f7ffaf216b4dfdb1ae4c8e3cf8b9c5cb44ec43a64b80bd1608fb5dc3bde2c5d [4.20.3]=4006dddf465a4ae02e14355941458c718f6da0896eae68435c9fd24fcd89b6b8
+    [4.20.4]=695b23af490719e734c8659394821b43cc94d3bee69994bafdc42ef40daa0d2c [4.20.5]=3f91850c9c467680c8081d561f1a3fd83355c07db07be9a96da1764f8c842b2b
+    [4.20.6]=e418e3b884a77a6ac76c0423442dbf866b1900665fefde486f27cdbb87087694 [4.20.7]=696e3eff0b1b5bfa8ba90fd7afdea58f5b06e5547840a7443d11388f2fd578ea
+    [4.20.8]=d69cb1f377953aeb1fb9bdbcef12c246bea66586e3f2868f3b758e0e8ce3d3fe [4.20.9]=eb73df143602e8694c40b75bf7161427803d417b15e7503d894b6370c71b0421)
+
+build_tray() {   # XFCE's tray with the ^ arrow first and its Windows-style pop-up; on any failure XFCE's own tray stays
+    local ver series src d pd built
+    ver=$(panel_version); series=${ver%.*}
+    if [[ $series != 4.18 && $series != 4.20 ]]; then
+        note "Casement doesn't know XFCE ${ver:-?}'s tray yet: its ^ arrow stays on the right"; return 0
+    fi
+    # your release, or the newest known one of its series: a tray plugin fits every release of its series
+    src=$ver; [[ -n ${PANEL_SHA[$src]:-} ]] || src=$(printf '%s\n' "${!PANEL_SHA[@]}" | grep "^$series\." | sort -V | tail -1)
+    d=$TMP/xfce4-panel-$src
+    # shellcheck disable=SC2086
+    install_pkgs $TRAY_BUILD >/dev/null 2>&1 || for p in $TRAY_BUILD; do install_pkgs "$p" >/dev/null 2>&1 || true; done
+    run curl -fsSL -o "$TMP/panel.tar.bz2" "https://archive.xfce.org/src/xfce/xfce4-panel/$series/xfce4-panel-$src.tar.bz2" || return 1
+    if [[ $DRY != 1 ]] && ! echo "${PANEL_SHA[$src]}  $TMP/panel.tar.bz2" | sha256sum -c --quiet; then
+        note "the XFCE panel download didn't match its checksum: skipped"; return 0
+    fi
+    run tar -xjf "$TMP/panel.tar.bz2" -C "$TMP" && run patch -d "$d" -p1 -s -i "$SRC/patches/xfce4-panel-$series-systray.patch" || return 1
+    if [[ $series == 4.18 ]]; then   # 4.18 builds with configure and make; only what the tray plugin needs
+        run bash -c "cd '$d' && ./configure --prefix=/usr --enable-dbusmenu-gtk3 --enable-introspection=no --enable-vala=no >/dev/null &&
+                     make -C protocols >/dev/null 2>&1; make -C libxfce4panel >/dev/null && make -C common >/dev/null && make -C plugins/systray >/dev/null" || return 1
+        built=$d/plugins/systray/.libs/libsystray.so
+    else
+        run bash -c "cd '$d' && meson setup _build --prefix=/usr --buildtype=release -Dgtk-doc=false -Dintrospection=false -Dvala=disabled \
+                     -Dwayland=disabled -Ddbusmenu=enabled >/dev/null && ninja -C _build plugins/systray/libsystray.so >/dev/null" || return 1
+        built=$d/_build/plugins/systray/libsystray.so
+    fi
+    pd=$(plugin_dir)
+    [[ $DRY == 1 || -f $pd/libsystray.so ]] || return 1
+    [[ -f $pd/libsystray.so.before-casement ]] || sudo_ cp "$pd/libsystray.so" "$pd/libsystray.so.before-casement" || return 1
+    sudo_ install -m 755 "$built" "$pd/libsystray.so" || return 1
+    note "patched tray installed: the ^ sits left of the tray icons (run this installer again after an XFCE update)"
+}
+
 if [[ $EXTRAS == 1 ]]; then
-    step "Taskbar extras (patched Docklike plugin)"
+    step "Taskbar extras (patched Docklike plugin and tray)"
     build_docklike || note "the taskbar extras couldn't be built here: the standard taskbar buttons stay"
+    build_tray || note "the patched tray couldn't be built here: its ^ arrow stays on the right"
 fi
 
 new_enough() { [[ $(printf '%s\n' 1.80 "$("$1" --version 2>/dev/null | awk '{print $2}')" | sort -V | head -1) == 1.80 ]]; }
