@@ -123,9 +123,17 @@ fn main() {
     q("/plugins/plugin-27/tooltip-format", "string", "%A, %d %B %Y");
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
-    // Windows 11 draws nothing here, only "Show desktop" on hover (the panel's own plugin says more and draws an icon)
-    launcher(&pdir, 30, "win11-showdesktop.desktop", "Show desktop", &format!("{h}/.local/bin/win11 --show-desktop"), "");
-    q("/plugins/plugin-30/disable-tooltips", "bool", "false");
+    // Windows 11 draws nothing here, only a thin strip that says "Show desktop" on hover. A launcher is always as wide
+    // as the panel is tall and the panel's own plugin draws an icon and a long hint, so this is a clock with no text.
+    q("/plugins/plugin-30", "string", "clock");
+    q("/plugins/plugin-30/mode", "uint", "2");
+    q("/plugins/plugin-30/digital-layout", "uint", "1");
+    q("/plugins/plugin-30/digital-date-format", "string", " ");
+    q("/plugins/plugin-30/digital-date-font", "string", "Selawik 2");
+    q("/plugins/plugin-30/digital-time-format", "string", " ");
+    q("/plugins/plugin-30/digital-time-font", "string", "Selawik 2");
+    q("/plugins/plugin-30/tooltip-format", "string", "Show desktop");
+    q("/plugins/plugin-30/command", "string", &format!("{h}/.local/bin/win11 --show-desktop"));
     ids.push("27");
     // XFCE's notification button (LXQt has its own notifications)
     if !std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().contains("LXQt") {
