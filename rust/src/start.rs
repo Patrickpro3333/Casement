@@ -113,25 +113,31 @@ impl Qs {
         if let Some(u) = self.st.ui().filter(|u| u.win.is_visible()) {
             u.win.hide();
             self.st.closed_at.set(Some(Instant::now()));
-            // nothing stays built while Start is closed; the next open rebuilds it
-            self.st.ui.borrow_mut().take();
-            self.st.apps.borrow_mut().take();
-            self.st.all_built.set(false);
-            *self.st.best.borrow_mut() = None;
-            glib::idle_add_local_once(move || { unsafe { u.win.destroy() }; crate::sys::trim(); });
+        }
+    }
+
+    /// Built once at start-up and kept, so opening Start only has to show a ready window.
+    pub fn prebuild_start(&self) {
+        if self.st.ui().is_some() { return; }
+        let u = self.build_start();
+        if let Some(c) = u.win.child() { c.show_all(); }
+        u.win.realize();
+        *self.st.ui.borrow_mut() = Some(u);
+        self.refresh_start();
+    }
+
+    fn refresh_start(&self) {
+        if let Some(u) = self.st.ui() {
+            self.sm_fill_pins();
+            self.sm_fill_recent(&u.rec_grid, 6, 2);
         }
     }
 
     fn show_start(&self) {
-        let u = self.st.ui().unwrap_or_else(|| {
-            let u = self.build_start(); u.win.show_all(); u.win.hide();
-            *self.st.ui.borrow_mut() = Some(u.clone());
-            u
-        });
+        if self.st.ui().is_none() { self.prebuild_start(); }
+        let Some(u) = self.st.ui() else { return };
         u.search.set_text("");
         self.start_view("home");
-        self.sm_fill_pins();
-        self.sm_fill_recent(&u.rec_grid, 6, 2);
         let wa = workarea();
         let height = START_H.min(wa.height() - 24);
         u.win.resize(START_W, height);
@@ -139,6 +145,8 @@ impl Qs {
         u.win.show();
         u.win.present_with_time(self.xtime());
         u.search.grab_focus();
+        // pins and recent files can have changed while it was closed: refresh once it is on screen
+        glib::idle_add_local_once(|| qs().refresh_start());
     }
 
     fn build_start(&self) -> Ui {
