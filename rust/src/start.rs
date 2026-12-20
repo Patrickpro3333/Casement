@@ -607,8 +607,20 @@ fn sm_page(title: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
 }
 
 /// Your picture, else Casement's neutral one (icon themes may draw a distro logo instead), in a rounded square.
+/// Your account picture, unless it is still the one every new account gets from the distro (Debian's and Ubuntu's
+/// desktop-base put their logo in /etc/skel/.face): then Casement's neutral picture, as Windows shows.
+fn own_face(face: &str, skel: &str) -> bool {
+    match (std::fs::read(face), std::fs::read(skel)) {
+        (Ok(f), Ok(s)) => f != s,
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    }
+}
+
 fn sm_avatar(size: i32) -> gtk::DrawingArea {
-    let pix = [sys::home(".face"), sys::home(".local/share/xfce-win11/lightdm-theme/win11/avatar.svg")].iter()
+    let face = sys::home(".face");
+    let pics = [face.clone(), sys::home(".local/share/xfce-win11/lightdm-theme/win11/avatar.svg")];
+    let pix = pics.iter().skip(if own_face(&face, "/etc/skel/.face") { 0 } else { 1 })
         .find_map(|f| gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(f, size, size, false).ok());
     let glyph = sym_pixbuf("avatar-default-symbolic", (size as f64 * 0.62) as i32);
     let area = gtk::DrawingArea::new();
@@ -638,4 +650,23 @@ fn sm_avatar(size: i32) -> gtk::DrawingArea {
         glib::Propagation::Proceed
     });
     area
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn distro_default_face_is_not_yours() {
+        let d = std::env::temp_dir().join(format!("casement-face-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (face, skel, other) = (d.join("face"), d.join("skel"), d.join("other"));
+        std::fs::write(&skel, b"debian logo").unwrap();
+        std::fs::write(&other, b"my photo").unwrap();
+        std::fs::write(&face, b"debian logo").unwrap();
+        let s = |p: &std::path::Path| p.to_string_lossy().to_string();
+        assert!(!super::own_face(&s(&face), &s(&skel)));                     // the distro's copy: not yours
+        assert!(super::own_face(&s(&other), &s(&skel)));                     // your own picture
+        assert!(super::own_face(&s(&other), &s(&d.join("no-skel"))));        // no distro default at all
+        assert!(!super::own_face(&s(&d.join("no-face")), &s(&skel)));        // no picture
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
