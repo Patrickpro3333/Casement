@@ -10,6 +10,17 @@ use std::collections::HashMap;
 
 pub fn app_info(desktop_id: &str) -> Option<gio::DesktopAppInfo> { gio::DesktopAppInfo::new(desktop_id) }
 
+/// The program an app runs, or None for a launcher with no usable Exec line (QEMU's qemu.desktop has none).
+/// gio 0.18's `AppInfoExt::executable()` reads GLib's NULL for such apps as a string and crashes the whole app.
+fn executable(a: &gio::DesktopAppInfo) -> Option<std::path::PathBuf> {
+    use glib::translate::{from_glib_none, ToGlibPtr};
+    // SAFETY: a live AppInfo; GLib returns a string the AppInfo owns (copied here) or NULL.
+    unsafe {
+        let p = gio::ffi::g_app_info_get_executable(a.upcast_ref::<gio::AppInfo>().to_glib_none().0);
+        (!p.is_null()).then(|| from_glib_none(p))
+    }
+}
+
 /// The app a systemd scope was started for: app-flatpak-com.brave.Browser-1234.scope ->
 /// com.brave.Browser.desktop (None if it names no installed app).
 pub fn scope_app(scope: &str) -> Option<String> {
@@ -66,7 +77,7 @@ fn index_lookup(names: &[String]) -> Option<String> {
                 .filter_map(|a| {
                     let id = a.id()?.to_string();
                     Some((id, a.startup_wm_class().map(|s| s.to_string()).unwrap_or_default(),
-                          a.executable().to_string_lossy().into_owned(), a.should_show()))
+                          executable(&a).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(), a.should_show()))
                 }).collect();
             build_index(&apps)
         });
@@ -196,6 +207,20 @@ pub fn taskbar_pins(plugin: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn launcher_without_exec_has_no_executable() {
+        // QEMU's qemu.desktop has no Exec line: reading its program crashed the app at every window it opened
+        let dir = std::env::temp_dir().join(format!("casement-exec-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let load = |name: &str, body: &str| {
+            let f = dir.join(name);
+            std::fs::write(&f, format!("[Desktop Entry]\nType=Application\nName=Test\n{body}")).unwrap();
+            gio::DesktopAppInfo::from_filename(&f).expect("a valid launcher")
+        };
+        assert_eq!(executable(&load("no-exec.desktop", "Icon=qemu\nNoDisplay=true\n")), None);
+        assert_eq!(executable(&load("with-exec.desktop", "Exec=sh -c true\n")).as_deref(), Some(std::path::Path::new("sh")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn scopes() {
         assert_eq!(scope_desktop_id("app-flatpak-com.brave.Browser-1234.scope").as_deref(), Some("com.brave.Browser.desktop"));
