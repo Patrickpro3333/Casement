@@ -146,6 +146,7 @@ impl Qs {
             ["--alttab", rest @ ..] => self.show_alttab(rest.contains(&"--reverse")),
             ["--snap", d @ ("left" | "right" | "up" | "down"), ..] => self.snap(d),
             ["--minimize-all", ..] => self.minimize_all(false),
+            ["--show-desktop", ..] => self.show_desktop(),
             ["--restore-all", ..] => self.restore_minimized(),
             ["--minimize-others", ..] => self.minimize_all(true),
             ["--new-desktop", ..] => self.new_desktop(),
