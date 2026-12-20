@@ -89,3 +89,7 @@
 #notification-plugin-28 image { -gtk-icon-transform: scale(0.85); }
 /* the tray's ^ arrow, a bit bigger like Windows 11's */
 #systray-25 button.toggle { -gtk-icon-transform: rotate(-90deg) scale(1.4); }
+
+/* The X that closes a window in the taskbar's hover previews: drawn in one colour, red while the pointer is on it */
+.menu_item button image { -gtk-icon-style: symbolic; }
+.menu_item button:hover image { color: #ff5f5f; }

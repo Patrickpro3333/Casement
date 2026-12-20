@@ -357,6 +357,7 @@ impl Qs {
         pin.connect_clicked(move |_| { qs().sm_set_pin(&d, !pinned, false); qs().sr_fill_recents(); });
         acts.pack_start(&pin, false, false, 0);
         let remove = act_button("window-close-symbolic", "Remove from Recent searches");
+        remove.style_context().add_class("sr-close");
         remove.connect_clicked(move |_| { apps::hide_from_recent(&did); qs().sr_fill_recents(); });
         acts.pack_start(&remove, false, false, 0);
         right.add_named(&acts, "actions");
@@ -691,7 +692,9 @@ fn save_pins(pins: &[String]) {
 fn act_button(icon: &str, tip: &str) -> gtk::Button {
     let b = css(gtk::Button::new(), &["sr-act"]);
     b.set_relief(gtk::ReliefStyle::None);
-    b.add(&gtk::Image::from_pixbuf(sym_pixbuf(icon, 16).as_ref()));
+    let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu); // follows the button's colour (red X on hover)
+    img.set_pixel_size(16);
+    b.add(&img);
     b.set_tooltip_text(Some(tip));
     b.set_valign(gtk::Align::Center);
     b

@@ -178,7 +178,8 @@
   background-image: none; background-color: transparent; border: none; box-shadow: none;
   border-radius: 4px; padding: 0 4px; min-height: 0; min-width: 0; color: rgba(255, 255, 255, 0.75);
 }
-.cb-del:hover { background-color: rgba(255, 255, 255, 0.10); color: #ffffff; }
+.cb-del:hover { background-color: rgba(255, 255, 255, 0.10); color: #ff5f5f; }   /* the X turns red */
+.cb-del:hover label { color: #ff5f5f; }
 .cb-empty { color: rgba(255, 255, 255, 0.72); }
 menu, .menu, .context-menu, menuitem { border-radius: 0; }
 .sm-window { background-color: rgba(32, 32, 32, 0.95); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; }
@@ -240,3 +241,5 @@ menu, .menu, .context-menu, menuitem { border-radius: 0; }
 .sr-initial { background-image: none; background-color: rgba(255, 255, 255, 0.10); border: none; box-shadow: none;
   border-radius: 14px; min-width: 28px; min-height: 28px; padding: 0; font-weight: 600; color: #ffffff; }
 .sr-initial:hover { background-color: rgba(255, 255, 255, 0.16); }
+.sr-act { color: #ffffff; }
+.sr-act.sr-close:hover, .sr-act.sr-close:hover image { color: #ff5f5f; }   /* the X turns red */
