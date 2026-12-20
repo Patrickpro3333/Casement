@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- taskbar button of an app with several windows (hover): its tile and a second one behind it, whose rim shows -->
+  <rect x="3.5" y="0.5" width="36" height="36" rx="4" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.2"/>
+  <rect x="0" y="3" width="37" height="37" rx="4" fill="#1c1c20"/>
+  <rect x="0" y="3" width="37" height="37" rx="4" fill="#ffffff" fill-opacity="0.07"/>
+</svg>

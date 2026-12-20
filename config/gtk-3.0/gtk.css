@@ -49,6 +49,26 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
+/* An app with several windows (Docklike's many_group): one button, its tile with a second one peeking out behind
+   it at the top right, as in Windows 11. The pictures replace the plain tile colour; the underline stays on top. */
+#docklike-23 button.many_group { background-color: transparent; box-shadow: none; }
+.xfce4-panel.background button.open_group.many_group {
+  background-image: url("../../.local/share/xfce-win11/pill-open.svg"), url("../../.local/share/xfce-win11/stack-open.svg");
+  background-size: 8px 4px, 100% 100%;
+  background-position: 50% 97%, 0 0;
+}
+.xfce4-panel.background button.active_group.many_group {
+  background-image: url("../../.local/share/xfce-win11/pill-active.svg"), url("../../.local/share/xfce-win11/stack-active.svg");
+  background-size: 20px 4px, 100% 100%;
+  background-position: 50% 97%, 0 0;
+}
+.xfce4-panel.background button.open_group.many_group.hover_group {
+  background-image: url("../../.local/share/xfce-win11/pill-open.svg"), url("../../.local/share/xfce-win11/stack-hover.svg");
+}
+.xfce4-panel.background button.active_group.many_group.hover_group {
+  background-image: url("../../.local/share/xfce-win11/pill-active.svg"), url("../../.local/share/xfce-win11/stack-active-hover.svg");
+}
+
 /* Start, Search and Task View: the same 40x40 rounded tile, inset 4px, as the taskbar apps (the theme's
    plain button is a full-height block with almost square corners) */
 #launcher-32 button, #launcher-22 button, #launcher-31 button {

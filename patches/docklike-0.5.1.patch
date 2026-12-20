@@ -1,6 +1,8 @@
+diff --git a/meson.build b/meson.build
+index ea7132d..c7ca0df 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -44,6 +44,9 @@
+@@ -44,6 +44,9 @@ x11_deps = []
  x11_deps += dependency('gdk-x11-3.0', version: dependency_versions['gtk'], required: get_option('x11'))
  x11_deps += dependency('x11', version: dependency_versions['x11'], required: get_option('x11'))
  x11_deps += dependency('xi', version: dependency_versions['xi'], required: get_option('x11'))
@@ -10,9 +12,11 @@
  x11_deps += dependency('libxfce4windowing-x11-0', version: dependency_versions['libxfce4windowing'], required: get_option('x11'))
  
  # Feature: 'wayland'
+diff --git a/src/Dock.cpp b/src/Dock.cpp
+index c6c0119..90770a6 100644
 --- a/src/Dock.cpp
 +++ b/src/Dock.cpp
-@@ -86,6 +86,21 @@
+@@ -86,6 +86,21 @@ namespace Dock
  		g_list_free(children);
  	}
  
@@ -34,9 +38,11 @@
  	void drawGroups()
  	{
  		// Remove old groups
+diff --git a/src/Dock.hpp b/src/Dock.hpp
+index f82593d..e21f551 100644
 --- a/src/Dock.hpp
 +++ b/src/Dock.hpp
-@@ -42,6 +42,7 @@
+@@ -42,6 +42,7 @@ namespace Dock
  
  	void moveButton(Group* moving, Group* dest);
  	void savePinned();
@@ -44,6 +50,8 @@
  	void drawGroups();
  
  	void hoverSupered(bool on);
+diff --git a/src/Group.cpp b/src/Group.cpp
+index e8160d9..0c44431 100644
 --- a/src/Group.cpp
 +++ b/src/Group.cpp
 @@ -18,6 +18,18 @@
@@ -65,7 +73,7 @@
  static GtkTargetEntry entries[1] = {{(gchar*)"application/docklike_group", 0, 0}};
  static GtkTargetList* targetList = gtk_target_list_new(entries, 1);
  
-@@ -178,7 +190,7 @@
+@@ -178,7 +190,7 @@ Group::Group(std::shared_ptr<AppInfo> appInfo, bool pinned) : mGroupMenu(this)
  			else
  				me->setMouseLeaveTimeout();
  
@@ -74,12 +82,10 @@
  				me->mWindows.forEach([](GroupWindow* w) -> void {
  					w->mGroupMenuItem->mPreviewTimeout.stop();
  				});
-@@ -299,6 +311,89 @@
- 		if (!w->getState(XFW_WINDOW_STATE_SKIP_TASKLIST))
- 			Xfw::close(w, 0);
+@@ -301,6 +313,89 @@ void Group::closeAll()
  	});
-+}
-+
+ }
+ 
 +// Windows 11 "End task": ask the apps behind this group's windows to quit, and force them after 2 s
 +void Group::endTask()
 +{
@@ -161,10 +167,25 @@
 +	g_free(target);
 +	g_free(base);
 +	g_free(contents);
- }
- 
++}
++
  void Group::resize()
-@@ -877,6 +972,14 @@
+ {
+ 	// TODO: set `min-width` / `min-height` CSS property on button?
+@@ -792,6 +887,12 @@ void Group::updateStyle()
+ 	else
+ 		gtk_widget_hide(mButton);
+ 
++	// Win11: an app with several windows shows one button drawn as stacked tiles (styled in gtk.css)
++	if (mWindowsCount > 1)
++		Help::Gtk::cssClassAdd(mButton, "many_group");
++	else
++		Help::Gtk::cssClassRemove(mButton, "many_group");
++
+ 	if (mWindowsCount > 0)
+ 	{
+ 		if (mWindowsCount == 1 && Settings::noWindowsListIfSingle)
+@@ -877,6 +978,14 @@ GtkWidget* Group::buildContextMenu()
  			}),
  			mAppInfo.get());
  
@@ -179,7 +200,7 @@
  		const gchar* const* actions = mAppInfo->getActions();
  		if (actions[0] != nullptr)
  		{
-@@ -904,9 +1007,32 @@
+@@ -904,9 +1013,32 @@ GtkWidget* Group::buildContextMenu()
  				group->closeAll();
  			}),
  			this);
@@ -212,9 +233,11 @@
  		if (mPinned)
  		{
  			// when a pinned app loses its icon (typically the app is uninstalled) the user may want to remove it from the dock
+diff --git a/src/Group.hpp b/src/Group.hpp
+index 422523c..e4fd588 100644
 --- a/src/Group.hpp
 +++ b/src/Group.hpp
-@@ -73,6 +73,8 @@
+@@ -73,6 +73,8 @@ public:
  	void activate(guint32 timestamp);
  	void scrollWindows(guint32 timestamp, GdkScrollDirection direction);
  	void closeAll();
@@ -223,9 +246,11 @@
  
  	void resize();
  	void updateStyle();
+diff --git a/src/GroupMenu.cpp b/src/GroupMenu.cpp
+index 6256084..eee7e5f 100644
 --- a/src/GroupMenu.cpp
 +++ b/src/GroupMenu.cpp
-@@ -159,6 +159,7 @@
+@@ -159,6 +159,7 @@ void GroupMenu::popup()
  		{
  			mGroup->mWindows.forEach([](GroupWindow* w) -> void {
  				w->mGroupMenuItem->updatePreview();
@@ -233,7 +258,7 @@
  			});
  			gtk_window_resize(GTK_WINDOW(mWindow), 1, 1);
  		}
-@@ -232,6 +233,9 @@
+@@ -232,6 +233,9 @@ void GroupMenu::updatePosition(gint wx, gint wy)
  void GroupMenu::hide()
  {
  	mVisible = false;
@@ -243,6 +268,8 @@
  	gtk_widget_hide(mWindow);
  }
  
+diff --git a/src/GroupMenuItem.cpp b/src/GroupMenuItem.cpp
+index d4f828f..84056ba 100644
 --- a/src/GroupMenuItem.cpp
 +++ b/src/GroupMenuItem.cpp
 @@ -19,6 +19,8 @@
@@ -254,7 +281,7 @@
  #endif
  
  #include "GroupMenuItem.hpp"
-@@ -102,6 +104,16 @@
+@@ -102,6 +104,16 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
  		}),
  		this);
  
@@ -271,7 +298,7 @@
  	g_signal_connect(G_OBJECT(mItem), "enter-notify-event",
  		G_CALLBACK(+[](GtkWidget* widget, GdkEventCrossing* event, GroupMenuItem* me) {
  			if (event->state & GDK_BUTTON1_MASK)
-@@ -131,6 +143,14 @@
+@@ -131,6 +143,14 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
  GroupMenuItem::~GroupMenuItem()
  {
  	mPreviewTimeout.stop();
@@ -286,7 +313,7 @@
  	g_object_unref(mItem);
  }
  
-@@ -171,8 +191,106 @@
+@@ -171,8 +191,106 @@ void GroupMenuItem::updateIcon()
  	}
  }
  
@@ -393,9 +420,11 @@
  	if (mGroupWindow->getState(XFW_WINDOW_STATE_MINIMIZED))
  		return; // minimized windows never need a new thumbnail
  
+diff --git a/src/GroupMenuItem.hpp b/src/GroupMenuItem.hpp
+index b0463fa..b4862d6 100644
 --- a/src/GroupMenuItem.hpp
 +++ b/src/GroupMenuItem.hpp
-@@ -49,6 +49,12 @@
+@@ -49,6 +49,12 @@ public:
  	GtkImage* mPreview;
  
  	Help::Gtk::Timeout mPreviewTimeout;
@@ -408,9 +437,11 @@
  };
  
  #endif // GROUP_MENU_ITEM_HPP
+diff --git a/src/GroupWindow.cpp b/src/GroupWindow.cpp
+index 6d31abb..90dfdfb 100644
 --- a/src/GroupWindow.cpp
 +++ b/src/GroupWindow.cpp
-@@ -49,6 +49,13 @@
+@@ -49,6 +49,13 @@ GroupWindow::GroupWindow(XfwWindow* xfwWindow)
  		G_CALLBACK(+[](XfwWindow* window, XfwWindowState changed_mask,
  						XfwWindowState new_state, GroupWindow* me) {
  			me->updateState();
@@ -424,7 +455,7 @@
  		}),
  		this);
  
-@@ -124,6 +131,7 @@
+@@ -124,6 +131,7 @@ void GroupWindow::leaveGroup()
  
  void GroupWindow::onActivate()
  {
@@ -432,9 +463,11 @@
  	gtk_widget_queue_draw(GTK_WIDGET(mGroupMenuItem->mItem));
  	mGroupMenuItem->updateLabel();
  
+diff --git a/src/Plugin.cpp b/src/Plugin.cpp
+index dfe346e..15da1ae 100644
 --- a/src/Plugin.cpp
 +++ b/src/Plugin.cpp
-@@ -120,6 +120,8 @@
+@@ -120,6 +120,8 @@ namespace Plugin
  			SettingsDialog::popup();
  		else if (g_strcmp0(name, "about") == 0)
  			aboutDialog();
