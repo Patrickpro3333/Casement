@@ -65,6 +65,7 @@ fn main() {
     q("/plugins/plugin-20/style", "uint", "0");
     launcher(&pdir, 32, "win11-start.desktop", "Start", &format!("{h}/.local/bin/win11 --start"), &start_icon);
     launcher(&pdir, 22, "win11-search.desktop", "Search", &format!("{h}/.local/bin/win11 --start"), "system-search-symbolic");
+    q("/plugins/plugin-22/show-label", "bool", "true"); // Windows 11's search box: icon and the word "Search" in a rounded pill
     launcher(&pdir, 31, "win11-taskview.desktop", "Task View", &format!("{h}/.local/bin/win11 --taskview"),
              &format!("{h}/.local/share/icons/win11-taskview.svg"));
 

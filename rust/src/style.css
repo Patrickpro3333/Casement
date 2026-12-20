@@ -2,18 +2,18 @@
 .qs-card {
   background-color: rgba(36, 36, 36, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 0;
+  border-radius: 8px;
   color: #ffffff;
 }
 .qs-body { padding: 16px; }
 .slider-row image { color: #ffffff; }
 .qs-card scale { padding: 0 2px; }
 .qs-card scale trough {
-  min-height: 4px; border-radius: 0; border: none;
+  min-height: 4px; border-radius: 4px; border: none;
   background-image: none; background-color: rgba(255, 255, 255, 0.55);
 }
 .qs-card scale highlight {
-  min-height: 4px; border-radius: 0; border: none;
+  min-height: 4px; border-radius: 4px; border: none;
   background-image: none; background-color: #4cc2ff;
 }
 /* Windows 11 knob: blue dot in a dark ring, 20px in every state (dot 12px, 14px on hover,
@@ -29,20 +29,20 @@
 .pct { font-size: 10.5pt; color: #ffffff; }
 .flat-icon {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 4px; min-width: 28px; min-height: 28px; color: #ffffff;
+  border-radius: 4px; padding: 4px; min-width: 28px; min-height: 28px; color: #ffffff;
 }
 .flat-icon:hover { background-color: rgba(255, 255, 255, 0.08); }
-.qs-footer { background-color: #1c1c1c; border-top: 1px solid rgba(255, 255, 255, 0.06); padding: 6px 0; }
+.qs-footer { background-color: rgba(0, 0, 0, 0.22); border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0 0 8px 8px; padding: 6px 0; }
 .batt-btn {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 6px 16px; color: #ffffff;
+  border-radius: 4px; padding: 6px 16px; color: #ffffff;
 }
 .batt-btn:hover { background-color: rgba(255, 255, 255, 0.08); }
 .batt-pct { font-size: 12pt; font-weight: 600; }
 .pm-head { font-size: 9pt; color: rgba(255, 255, 255, 0.72); }
 .pm-btn {
   background-image: none; background-color: rgba(255, 255, 255, 0.06); box-shadow: none;
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0; padding: 8px 4px; color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 4px; color: #ffffff;
 }
 .pm-btn label { font-size: 9pt; }
 .pm-btn:hover { background-color: rgba(255, 255, 255, 0.11); }
@@ -50,9 +50,9 @@
 .pm-btn.pm-active:hover { background-color: #74d0ff; border-color: #74d0ff; }
 .pm-btn.pm-active label, .pm-btn.pm-active image { color: #000000; }
 .batt-status { font-size: 9pt; color: rgba(255, 255, 255, 0.72); }
-.qs-card levelbar trough { min-height: 4px; min-width: 150px; border: none; border-radius: 0;
+.qs-card levelbar trough { min-height: 4px; min-width: 150px; border: none; border-radius: 4px;
   background-image: none; background-color: rgba(255, 255, 255, 0.16); padding: 0; }
-.qs-card levelbar block { min-height: 4px; border: none; border-radius: 0; background-image: none; }
+.qs-card levelbar block { min-height: 4px; border: none; border-radius: 4px; background-image: none; }
 .qs-card levelbar block.filled { background-color: #ffffff; }
 .qs-card levelbar.plugged block.filled { background-color: #6ccb5f; }
 .qs-card levelbar.low block.filled { background-color: #ff99a4; }
@@ -61,21 +61,21 @@
 .qs-card levelbar block.empty { background-color: transparent; }
 .device {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 6px 8px; color: #ffffff;
+  border-radius: 8px; padding: 6px 8px; color: #ffffff;
 }
 .device:hover { background-color: rgba(255, 255, 255, 0.08); }
 .device-title { font-size: 9pt; color: rgba(255, 255, 255, 0.7); }
 .osd-card {
   background-color: rgba(43, 43, 43, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 0; padding: 12px 18px; color: #ffffff;
+  border-radius: 8px; padding: 12px 18px; color: #ffffff;
 }
 .osd-card progressbar trough {
-  min-height: 4px; min-width: 150px; border: none; border-radius: 0;
+  min-height: 4px; min-width: 150px; border: none; border-radius: 4px;
   background-image: none; background-color: rgba(255, 255, 255, 0.45);
 }
 .osd-card progressbar progress {
-  min-height: 4px; border: none; border-radius: 0;
+  min-height: 4px; border: none; border-radius: 4px;
   background-image: none; background-color: #4cc2ff;
 }
 .tv-window { background-color: rgba(22, 22, 22, 0.72); }
@@ -84,22 +84,22 @@
 }
 .tv-card {
   background-image: none; background-color: transparent; box-shadow: none;
-  border: 2px solid transparent; border-radius: 0; padding: 6px; color: #ffffff;
+  border: 2px solid transparent; border-radius: 8px; padding: 6px; color: #ffffff;
 }
 .tv-card:hover { background-color: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.16); }
 .tv-title { font-size: 10pt; color: #ffffff; }
 .tv-close {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 2px; min-width: 22px; min-height: 22px; color: #ffffff;
+  border-radius: 4px; padding: 2px; min-width: 22px; min-height: 22px; color: #ffffff;
 }
 .tv-close:hover { background-color: #c42b1c; }
 .tv-desks {
   background-color: rgba(32, 32, 32, 0.90); border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0; padding: 12px 16px;
+  border-radius: 8px; padding: 12px 16px;
 }
 .tv-desk {
   background-image: none; background-color: rgba(255, 255, 255, 0.06); box-shadow: none;
-  border: 2px solid transparent; border-radius: 0; padding: 10px 22px; color: #ffffff;
+  border: 2px solid transparent; border-radius: 8px; padding: 10px 22px; color: #ffffff;
 }
 .tv-desk:hover { background-color: rgba(255, 255, 255, 0.12); }
 .tv-desk.current { border-color: #4cc2ff; }
@@ -107,29 +107,29 @@
 .so-window { background-color: rgba(14, 18, 30, 0.62); }
 .so-item {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 7px 16px; color: #ffffff; min-width: 300px;
+  border-radius: 4px; padding: 7px 16px; color: #ffffff; min-width: 300px;
 }
 .so-item label { font-size: 15pt; color: #ffffff; }
 .so-item:hover { background-color: rgba(255, 255, 255, 0.08); }
 .so-cancel {
   background-image: none; background-color: rgba(255, 255, 255, 0.09); box-shadow: none;
-  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px;
   min-width: 120px; min-height: 30px; padding: 2px 24px; color: #ffffff;
 }
 .so-cancel label { font-size: 11pt; color: #ffffff; }
 .so-cancel:hover { background-color: rgba(255, 255, 255, 0.15); }
 .so-power {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; min-width: 40px; min-height: 40px; padding: 0; color: #ffffff;
+  border-radius: 4px; min-width: 40px; min-height: 40px; padding: 0; color: #ffffff;
 }
 .so-power:hover { background-color: rgba(255, 255, 255, 0.1); }
 .so-menu {
   background-color: rgba(44, 44, 44, 0.98); border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0; padding: 4px;
+  border-radius: 8px; padding: 4px;
 }
 .so-menu button {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 6px 12px; color: #ffffff; min-width: 160px;
+  border-radius: 4px; padding: 6px 12px; color: #ffffff; min-width: 160px;
 }
 .so-menu button:hover { background-color: rgba(255, 255, 255, 0.07); }
 .so-menu button label { font-size: 10.5pt; color: #ffffff; }
@@ -137,12 +137,12 @@
 .at-window { background-color: transparent; }
 .at-panel {
   background-color: rgba(32, 32, 32, 0.86); border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0; padding: 12px;
+  border-radius: 8px; padding: 12px;
 }
 .at-window flowbox, .at-window flowboxchild { background-color: transparent; padding: 0; }
 .at-card {
   background-image: none; background-color: transparent; box-shadow: none;
-  border: 3px solid transparent; border-radius: 0; padding: 4px 6px 6px 6px; color: #ffffff;
+  border: 3px solid transparent; border-radius: 8px; padding: 4px 6px 6px 6px; color: #ffffff;
 }
 .at-card:hover { background-color: rgba(255, 255, 255, 0.06); }
 .at-card.at-selected { border-color: rgba(255, 255, 255, 0.92); background-color: rgba(255, 255, 255, 0.05); }
@@ -155,71 +155,72 @@
 }
 .snip-btn {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 6px 10px; min-width: 0; min-height: 0;
+  border-radius: 4px; padding: 6px 10px; min-width: 0; min-height: 0;
 }
 .snip-btn:hover { background-color: rgba(255, 255, 255, 0.08); }
 .snip-btn.active { background-color: rgba(255, 255, 255, 0.15); }
 .snip-sep { background-color: rgba(255, 255, 255, 0.14); min-width: 1px; margin: 6px 4px; }
-.cb-window { background-color: #242424; border: 1px solid rgba(255, 255, 255, 0.10); }
+.cb-window { background-color: rgba(36, 36, 36, 0.96); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 8px; }
 .cb-window scrolledwindow, .cb-window viewport { background-color: transparent; }
 .cb-title { font-size: 11pt; font-weight: 600; color: #ffffff; }
 .cb-clear {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; color: #4cc2ff; padding: 2px 6px; min-height: 0;
+  border-radius: 4px; color: #4cc2ff; padding: 2px 6px; min-height: 0;
 }
 .cb-clear:hover { background-color: rgba(255, 255, 255, 0.06); }
 .cb-item {
   background-image: none; background-color: rgba(255, 255, 255, 0.05); box-shadow: none;
-  border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 0; padding: 10px 12px; color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; padding: 10px 12px; color: #ffffff;
 }
 .cb-item:hover { background-color: rgba(255, 255, 255, 0.09); }
 .cb-item.cb-selected { background-color: rgba(255, 255, 255, 0.09); border-color: #4cc2ff; }
 .cb-del {
   background-image: none; background-color: transparent; border: none; box-shadow: none;
-  border-radius: 0; padding: 0 4px; min-height: 0; min-width: 0; color: rgba(255, 255, 255, 0.75);
+  border-radius: 4px; padding: 0 4px; min-height: 0; min-width: 0; color: rgba(255, 255, 255, 0.75);
 }
 .cb-del:hover { background-color: rgba(255, 255, 255, 0.10); color: #ffffff; }
 .cb-empty { color: rgba(255, 255, 255, 0.72); }
 menu, .menu, .context-menu, menuitem { border-radius: 0; }
-.sm-window { background-color: #202020; border: 1px solid #353535; }
+.sm-window { background-color: rgba(32, 32, 32, 0.95); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; }
 .sm-window scrolledwindow, .sm-window viewport, .sm-window flowbox, .sm-window flowboxchild,
 .sm-window stack { background-color: transparent; padding: 0; }
 .sm-search {
-  border-radius: 0; min-height: 34px; padding: 0 12px; font-size: 11pt; color: #ffffff;
-  background-color: rgba(0, 0, 0, 0.28); background-image: none; box-shadow: none;
-  border: 1px solid rgba(255, 255, 255, 0.10); border-bottom: 2px solid #4cc2ff;
+  border-radius: 18px; min-height: 36px; padding: 0 14px; font-size: 11pt; color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.07); background-image: none; box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
 }
+.sm-search:focus { background-color: rgba(255, 255, 255, 0.10); border-color: #4cc2ff; }
 .sm-search image { color: rgba(255, 255, 255, 0.78); }
 .sm-hint { font-size: 11pt; color: rgba(255, 255, 255, 0.58); }
 .sm-head { font-size: 11pt; font-weight: 600; color: #ffffff; }
 .sm-pill {
-  border-radius: 0; background-image: none; box-shadow: none; color: #ffffff; font-size: 9pt;
+  border-radius: 4px; background-image: none; box-shadow: none; color: #ffffff; font-size: 9pt;
   background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 3px 10px; min-height: 0;
 }
 .sm-pill:hover { background-color: rgba(255, 255, 255, 0.10); }
 .sm-tile, .sm-row, .sm-rec, .sm-user, .sm-power {
-  border-radius: 0; background-image: none; background-color: transparent; box-shadow: none;
+  border-radius: 6px; background-image: none; background-color: transparent; box-shadow: none;
   border: 1px solid transparent; color: #ffffff;
 }
 .sm-tile { padding: 10px 4px 8px 4px; }
 .sm-row { padding: 5px 10px; }
 .sm-rec { padding: 8px 10px; }
 .sm-tile:hover, .sm-row:hover, .sm-rec:hover, .sm-user:hover, .sm-power:hover {
-  background-color: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.08); border-color: transparent;
 }
 .sm-tile:focus, .sm-row:focus, .sm-rec:focus { border-color: rgba(255, 255, 255, 0.55); }
 .sm-tile-label { font-size: 9pt; }
 .sm-sub { font-size: 8pt; color: rgba(255, 255, 255, 0.62); }
-.ovf-window { background-color: #202020; border: 1px solid #353535; padding: 4px; }
+.ovf-window { background-color: rgba(32, 32, 32, 0.95); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; padding: 4px; }
 .ovf-btn {
-  border-radius: 0; background-image: none; background-color: transparent; box-shadow: none;
+  border-radius: 4px; background-image: none; background-color: transparent; box-shadow: none;
   border: 1px solid transparent; padding: 7px; min-width: 0; min-height: 0;
 }
 .ovf-btn:hover { background-color: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.05); }
 .sm-letter { font-size: 10pt; font-weight: 600; color: #ffffff; padding: 10px 10px 2px 10px; }
 .sm-empty { font-size: 9pt; color: rgba(255, 255, 255, 0.62); }
-.sm-best { background-color: rgba(255, 255, 255, 0.05); }
-.sm-bottom { background-color: #1c1c1c; border-top: 1px solid #2b2b2b; }
+.sm-best { background-color: rgba(255, 255, 255, 0.06); border-radius: 6px; }
+.sm-bottom { background-color: rgba(0, 0, 0, 0.22); border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0 0 8px 8px; }
 .sm-user { padding: 6px 12px; }
 .sm-power { padding: 10px; }
