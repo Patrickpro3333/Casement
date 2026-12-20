@@ -186,6 +186,7 @@ if [[ -d $HOME/.local/share/icons/We10XOS-cursors || -d $HOME/.icons/We10XOS-cur
 else from_author "We10XOS cursors" https://github.com/yeyushengfan258/We10XOS-cursors "./install.sh"; fi
 if compgen -G "$HOME/.local/share/fonts/Selawik/*.ttf" >/dev/null; then note "Selawik font: already there"
 else run curl -fsSL -o "$TMP/selawik.zip" "$SELAWIK_URL" &&
+     run mkdir -p "$HOME/.local/share/fonts/Selawik" &&
      run unzip -joqC "$TMP/selawik.zip" '*.ttf' -d "$HOME/.local/share/fonts/Selawik" &&
      run fc-cache -f "$HOME/.local/share/fonts" || note "couldn't install the Selawik font (no internet?): run this installer again later"
 fi
