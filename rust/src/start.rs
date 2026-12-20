@@ -4,7 +4,7 @@ use crate::apps::{self, app_info};
 use crate::flyout::{css, workarea};
 use crate::{qs, sys, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -123,7 +123,11 @@ impl Qs {
     }
 
     fn show_start(&self) {
-        let u = self.st.ui.get_or_init(|| { let u = self.build_start(); u.win.show_all(); u.win.hide(); u });
+        let u = self.st.ui().unwrap_or_else(|| {
+            let u = self.build_start(); u.win.show_all(); u.win.hide();
+            *self.st.ui.borrow_mut() = Some(u.clone());
+            u
+        });
         u.search.set_text("");
         self.start_view("home");
         self.sm_fill_pins();
