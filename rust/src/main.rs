@@ -132,6 +132,16 @@ impl Qs {
         glib::idle_add_local_once(|| qs().prebuild_start());
         glib::timeout_add_seconds_local_once(3, || { fix_tray_order(); });
         glib::timeout_add_seconds_local(30, || { fix_tray_order(); sys::trim(); glib::ControlFlow::Continue });
+        // at once when the tray hides a new icon or learns a new name, not only at the next 30-second check
+        if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+            bus.signal_subscribe(Some("org.xfce.Xfconf"), Some("org.xfce.Xfconf"), Some("PropertyChanged"), Some("/org/xfce/Xfconf"),
+                                 Some("xfce4-panel"), gio::DBusSignalFlags::NONE, |_, _, _, _, _, args| {
+                let prop = args.child_value(1);
+                if prop.str().is_some_and(|p| p.ends_with("/hidden-legacy-items") || p.ends_with("/known-legacy-items")) {
+                    fix_tray_order();
+                }
+            });
+        }
     }
 
     pub fn dispatch(&self, args: &[String]) {
@@ -231,16 +241,34 @@ fn is_network_name(name: &str) -> bool {
     ["wi-fi", "wifi", "wireless", "wired", "ethernet", "network", "no network", "mobile", "broadband", "vpn"].iter().any(|p| l.starts_with(p))
 }
 
+/// Casement's own tray icons and the network one stay beside the clock, like Windows' system icons, never behind the
+/// ^: the tray hides every icon it hasn't seen before (hide-new-items), and nm-applet's name changes with the signal.
+fn is_system_icon(name: &str) -> bool {
+    is_network_name(name) || ["volume", "clipboard history", "win11-quick-settings"].contains(&name.to_lowercase().as_str())
+}
+
 fn fix_tray_order() {
     let listing = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-lv"]);
-    let Some(prop) = listing.lines().find_map(|l| {
+    let Some(plugin) = listing.lines().find_map(|l| {
         let mut w = l.split_whitespace();
         let p = w.next()?;
-        (w.next() == Some("systray")).then(|| format!("{p}/known-legacy-items"))
+        (w.next() == Some("systray")).then(|| p.to_string())
     }) else { return };
+    let hidden_prop = format!("{plugin}/hidden-legacy-items");
+    let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop]);
+    let hidden: Vec<&str> = out.lines().skip(2).filter(|l| !l.trim().is_empty()).collect();
+    let keep: Vec<&str> = hidden.iter().copied().filter(|i| !is_system_icon(i)).collect();
+    if keep.len() != hidden.len() {
+        // never remove the setting: the tray ignores a removal and keeps the icon hidden; an empty name it ignores
+        let keep = if keep.is_empty() { vec![""] } else { keep };
+        let mut cmd = vec!["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop, "--force-array"];
+        for i in &keep { cmd.extend(["-t", "string", "-s", i]); }
+        sys::run(&cmd);
+    }
+    let prop = format!("{plugin}/known-legacy-items");
     let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &prop]);
     let items: Vec<&str> = out.lines().skip(2).filter(|l| !l.trim().is_empty()).collect();
-    if !items.contains(&"win11-quick-settings") { return; }
+    if !items.iter().any(|i| *i == "volume" || *i == "win11-quick-settings") { return; }
     let is_net = |i: &&str| is_network_name(i);
     let net: Vec<&str> = items.iter().copied().filter(is_net).collect();
     let rest: Vec<&str> = items.iter().copied().filter(|i| !is_net(i)).collect();
@@ -277,5 +305,13 @@ mod tests {
             assert!(is_network_name(n), "{n}");
         }
         for n in ["volume", "clipboard", "win11-quick-settings", "Bluetooth"] { assert!(!is_network_name(n), "{n}"); }
+    }
+
+    #[test]
+    fn system_icons_stay_out_of_the_overflow() {
+        for n in ["volume", "clipboard history", "win11-quick-settings", "wi-fi network connection “Home” active: Home (70%)"] {
+            assert!(super::is_system_icon(n), "{n}");
+        }
+        for n in ["Claude_status_icon_1", "steam", "discord", "blueman"] { assert!(!super::is_system_icon(n), "{n}"); }
     }
 }
