@@ -161,12 +161,22 @@ for p in $EXTRA; do
     elif install_pkgs "$p" >/dev/null 2>&1; then note "installed $p"; else note "skipped $p (not available here)"; fi
 done
 
+# Casement's own copy follows GitHub's main, also after its history was rewritten (where "git pull --ff-only"
+# refuses: "diverging branches"). Files changed in it are never overwritten: then it stops and says so.
+update_copy() {
+    run git -C "$DEST" fetch -q --depth 1 origin HEAD || die "couldn't reach GitHub to update $DEST (no internet?)."
+    if [[ $DRY != 1 && -n $(git -C "$DEST" status --porcelain --untracked-files=no) ]]; then
+        die "you changed files in $DEST, so it isn't updated over them. Keep them with \"git -C $DEST stash\" and run this again."
+    fi
+    run git -C "$DEST" reset -q --hard FETCH_HEAD
+}
+
 step "Getting Casement"
 SELF=$(dirname "$(readlink -f "${BASH_SOURCE[0]:-x}")" 2>/dev/null || true)
 if [[ -f $SELF/link.sh && -d $SELF/.git ]]; then
     SRC=$SELF; note "using this folder: $SRC"
 elif [[ -d $DEST/.git ]]; then
-    SRC=$DEST; run git -C "$DEST" pull --ff-only
+    SRC=$DEST; update_copy
 else
     SRC=$DEST; run git clone --depth 1 "$REPO" "$DEST"
 fi

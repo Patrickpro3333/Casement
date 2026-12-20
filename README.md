@@ -277,7 +277,7 @@ The look also uses these, which are not included (get them from their authors):
 | `config/` | GTK styling for the taskbar buttons |
 | `autostart/` | start-up entries |
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
-| `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers, and the Welcome cover tests |
+| `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers, the installer's update, and the Welcome cover tests |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
 | `docs/` | the screenshot and trailer at the top of this page |
 
@@ -288,6 +288,7 @@ cargo test --manifest-path rust/Cargo.toml        # every program (Start menu, b
 cargo build --release --examples --manifest-path rust/Cargo.toml && bash tests/session-cover.sh
                                                   # Welcome cover (needs Xephyr; opens a small window for ~40 s)
 bash tests/install-in-containers.sh               # the whole install, in fresh containers (needs podman)
+bash tests/installer-update.sh                    # the installer updating its copy, also after GitHub's history changed
 ```
 
 ## License
