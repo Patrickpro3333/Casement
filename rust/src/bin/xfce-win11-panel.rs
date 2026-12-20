@@ -144,6 +144,8 @@ fn main() {
         q("/plugins/plugin-33/text", "string", "");
         q("/plugins/plugin-33/update-period", "int", "30000");
         q("/plugins/plugin-33/use-label", "bool", "false");
+        // Generic Monitor before 4.2 (Ubuntu 24.04, Debian 12) reads its settings from this file, not the ones above
+        write(&pdir.join("genmon-33.rc"), &format!("Command=cat {}\nUseLabel=0\nText=\nUpdatePeriod=30000\nFont=Selawik 10\n", genmon.display()));
         // until win11-quick-settings draws the button: show nothing (not the plugin's "(genmon)XXX")
         if fs::metadata(&genmon).map_or(0, |m| m.len()) == 0 { write(&genmon, "<txt></txt>\n"); }
         ids.push("33");
