@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; cursor: default; }
   position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; width: 360px;
 }
-.avatar { width: 192px; height: 192px; border-radius: 50%; object-fit: cover; }
+.avatar { width: 192px; height: 192px; border-radius: 40px; object-fit: cover; }
 #name { margin-top: 18px; font-size: 28px; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.2); }
 
 .form { display: none; margin-top: 22px; flex-direction: column; align-items: center; min-height: 72px; }
@@ -55,7 +55,7 @@ button { font: inherit; color: inherit; cursor: default; }
 .pw { position: relative; width: 296px; height: 36px; }
 .uname {
   display: none; width: 296px; height: 36px; box-sizing: border-box; margin-bottom: 10px; padding: 0 12px;
-  border-radius: 0; border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-color: rgba(255, 255, 255, 0.55);
+  border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-color: rgba(255, 255, 255, 0.55);
   background: rgba(0, 0, 0, 0.32); color: #fff; outline: none; font: 400 15px "Selawik", sans-serif;
 }
 .uname.show { display: block; }
@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; cursor: default; }
 .uname:focus { background: rgba(0, 0, 0, 0.5); border-bottom: 2px solid var(--accent); }
 .pw input {
   width: 100%; height: 100%; box-sizing: border-box; padding: 0 70px 0 12px;
-  border-radius: 0; border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-color: rgba(255, 255, 255, 0.55);
+  border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-color: rgba(255, 255, 255, 0.55);
   background: rgba(0, 0, 0, 0.32); color: #fff; outline: none;
   font: 400 15px "Selawik", sans-serif; letter-spacing: 0.08em;
 }
@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; cursor: default; }
 .go {
   position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; padding: 0;
   display: none; align-items: center; justify-content: center;
-  border: none; border-radius: 0; background: transparent;
+  border: none; border-radius: 6px; background: transparent;
 }
 .go.show { display: flex; }
 .go:hover { background: rgba(255, 255, 255, 0.1); }
@@ -81,7 +81,7 @@ button { font: inherit; color: inherit; cursor: default; }
 .eye {
   position: absolute; right: 34px; top: 4px; width: 28px; height: 28px; padding: 0;
   display: none; align-items: center; justify-content: center;
-  border: none; border-radius: 0; background: transparent; color: #fff; cursor: default;
+  border: none; border-radius: 6px; background: transparent; color: #fff; cursor: default;
 }
 .eye.show { display: flex; }
 .eye:hover { background: rgba(255, 255, 255, 0.1); }
@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; cursor: default; }
 
 .errtext { font-size: 15px; text-align: center; max-width: 320px; line-height: 1.4; }
 .btn {
-  margin-top: 18px; width: 296px; height: 34px; border-radius: 0;
+  margin-top: 18px; width: 296px; height: 34px; border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.12);
 }
 .btn:hover { background: rgba(255, 255, 255, 0.18); }
@@ -110,9 +110,9 @@ button { font: inherit; color: inherit; cursor: default; }
 #users { position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 4px; }
 .user {
   display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; min-width: 220px;
-  border: none; border-radius: 0; background: transparent; text-align: left; font-size: 15px;
+  border: none; border-radius: 6px; background: transparent; text-align: left; font-size: 15px;
 }
-.user img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.user img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
 .user:hover { background: rgba(255, 255, 255, 0.08); }
 .user.current { background: rgba(255, 255, 255, 0.12); }
 
@@ -120,18 +120,18 @@ button { font: inherit; color: inherit; cursor: default; }
 #corner { position: absolute; right: 24px; bottom: 22px; }
 .iconbtn {
   width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
-  border: none; border-radius: 0; background: transparent;
+  border: none; border-radius: 6px; background: transparent;
 }
 .iconbtn:hover { background: rgba(255, 255, 255, 0.1); }
 #powermenu {
   display: none; position: absolute; right: 0; bottom: 48px; min-width: 180px; padding: 4px;
-  background: rgba(44, 44, 44, 0.97); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0;
+  background: rgba(44, 44, 44, 0.97); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 #powermenu.show { display: block; }
 .pitem {
   display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px;
-  border: none; border-radius: 0; background: transparent; font-size: 14px; text-align: left;
+  border: none; border-radius: 6px; background: transparent; font-size: 14px; text-align: left;
 }
 .pitem:hover { background: rgba(255, 255, 255, 0.07); }
 .pitem svg { flex: none; }
