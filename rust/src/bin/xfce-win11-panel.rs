@@ -125,7 +125,9 @@ fn main() {
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
     q("/plugins/plugin-29", "string", "separator");
     q("/plugins/plugin-29/style", "uint", "1");
-    q("/plugins/plugin-30", "string", "showdesktop");
+    // our own button instead of the panel's Show Desktop plugin, whose hover text cannot be turned off
+    launcher(&pdir, 30, "win11-showdesktop.desktop", "Show desktop", &format!("{h}/.local/bin/win11 --show-desktop"),
+             &format!("{h}/.local/share/icons/win11-showdesktop.svg"));
     ids.push("27");
     // XFCE's notification button (LXQt has its own notifications)
     if !std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().contains("LXQt") {
