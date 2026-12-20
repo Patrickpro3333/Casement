@@ -8,6 +8,10 @@ choice on the sign-in screen, and you can remove it any time.
 
 ![The Casement desktop: Start menu open above the Windows 11 style taskbar](docs/screenshot.png)
 
+[![Casement trailer: Start menu, search, Alt+Tab, snapping, quick settings and Task View. Click for the full video.](docs/trailer.gif)](docs/trailer.mp4)
+
+*Click the preview to watch the trailer (42 seconds).*
+
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
 
@@ -275,7 +279,7 @@ The look also uses these, which are not included (get them from their authors):
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
 | `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers, and the Welcome cover tests |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
-| `docs/` | the screenshot at the top of this page |
+| `docs/` | the screenshot and trailer at the top of this page |
 
 ### Tests
 
