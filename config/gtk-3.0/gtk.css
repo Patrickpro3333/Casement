@@ -64,10 +64,11 @@
 #launcher-32 button:hover, #launcher-22 button:hover, #launcher-31 button:hover { background-color: rgba(255, 255, 255, 0.06); }
 #launcher-32 button:active, #launcher-22 button:active, #launcher-31 button:active { background-color: rgba(255, 255, 255, 0.03); }
 
-/* Show desktop (far right): the slim version of the same tile */
+/* Show desktop (far right): Windows 11 draws no icon, only a thin strip */
+#launcher-30 button image { -gtk-icon-source: none; min-width: 0; min-height: 0; }
 #launcher-30 button {
-  min-width: 28px;
-  margin: 4px 0;
+  min-width: 8px;
+  margin: 0;
   padding: 0;
   border: none;
   border-radius: 4px;
