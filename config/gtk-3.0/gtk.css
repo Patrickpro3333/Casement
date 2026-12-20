@@ -5,7 +5,7 @@
 .xfce4-panel.background button.active_group {
   background-repeat: no-repeat;
   background-position: 50% 100%;
-  border-radius: 0;
+  border-radius: 4px;
   border: none;
   box-shadow: none;
 }
@@ -21,7 +21,7 @@
 }
 .xfce4-panel.background button.hover_group {
   background-color: rgba(255, 255, 255, 0.06);
-  border-radius: 0;
+  border-radius: 4px;
 }
 .xfce4-panel.background button.active_group.hover_group {
   background-color: rgba(255, 255, 255, 0.12);
@@ -32,7 +32,7 @@
   min-width: 40px;
   margin: 4px 4px;
   padding: 0;
-  border-radius: 0;
+  border-radius: 4px;
 }
 .xfce4-panel.background button.open_group,
 .xfce4-panel.background button.active_group {
