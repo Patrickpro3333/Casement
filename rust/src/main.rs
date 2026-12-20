@@ -223,7 +223,7 @@ impl Qs {
     }
 }
 
-/// Keep the Windows order (network, then volume) in the XFCE tray. nm-applet renames its tray entry
+/// Keep the Windows order (network, then volume) in the XFCE tray, the network icon right before the volume one. nm-applet renames its tray entry
 /// when the signal changes, and a new name is appended after ours, so move network entries back in front.
 fn fix_tray_order() {
     let listing = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-lv"]);
@@ -237,9 +237,13 @@ fn fix_tray_order() {
     if !items.contains(&"win11-quick-settings") { return; }
     let is_net = |i: &&str| {
         let l = i.to_lowercase();
-        ["wi-fi", "wired", "ethernet", "network", "vpn"].iter().any(|p| l.starts_with(p))
+        ["wi-fi", "wired", "ethernet", "network", "no network", "vpn"].iter().any(|p| l.starts_with(p))
     };
-    let ordered: Vec<&str> = items.iter().copied().filter(is_net).chain(items.iter().copied().filter(|i| !is_net(i))).collect();
+    let net: Vec<&str> = items.iter().copied().filter(is_net).collect();
+    let rest: Vec<&str> = items.iter().copied().filter(|i| !is_net(i)).collect();
+    // right in front of the volume icon, as in Windows (the old "win11-quick-settings" name stays in the list after the rename)
+    let at = rest.iter().position(|i| *i == "volume").or_else(|| rest.iter().position(|i| *i == "win11-quick-settings")).unwrap_or(rest.len());
+    let ordered = [&rest[..at], &net[..], &rest[at..]].concat();
     if ordered != items {
         let mut cmd = vec!["xfconf-query", "-c", "xfce4-panel", "-p", &prop, "--force-array"];
         for i in &ordered { cmd.extend(["-t", "string", "-s", i]); }
