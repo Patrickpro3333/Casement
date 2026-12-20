@@ -35,6 +35,29 @@ fn launcher(pdir: &Path, id: u32, file: &str, name: &str, exec: &str, icon: &str
     arr(&format!("/plugins/plugin-{id}/items"), "string", &[file]);
 }
 
+/// The tray's remembered lists (which icons it knows, which sit behind ^), from the current taskbar: rebuilding it
+/// (the installer's update) keeps them, so icons you moved out of or into the ^ stay where you put them.
+const TRAY_LISTS: [&str; 4] = ["known-items", "hidden-items", "known-legacy-items", "hidden-legacy-items"];
+
+fn tray_lists(listing: &str, read: impl Fn(&str) -> String) -> Vec<(&'static str, Vec<String>)> {
+    let Some(id) = listing.lines().find_map(|l| {
+        let mut w = l.split_whitespace();
+        let id = w.next()?.strip_prefix("/plugins/plugin-")?;
+        (w.next() == Some("systray") && w.next().is_none()).then_some(id)
+    }) else { return vec![] };
+    TRAY_LISTS.iter().filter_map(|name| {
+        // "Value is an array with N items:", a blank line, then one name per line (names may contain spaces)
+        let out = read(&format!("/plugins/plugin-{id}/{name}"));
+        let items: Vec<String> = out.split_once("\n\n")?.1.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect();
+        Some((*name, items))
+    }).collect()
+}
+
+/// The pinned apps in an existing Docklike settings file, if it has a pinned= line.
+fn kept_pins(rc: &str) -> Option<String> {
+    rc.lines().find_map(|l| l.strip_prefix("pinned=")).map(str::to_string)
+}
+
 fn main() {
     let home = shell::home();
     let h = home.to_string_lossy();
@@ -47,6 +70,7 @@ fn main() {
     let mut start_icon = format!("{h}/.local/share/icons/win11-start.svg");
     if !Path::new(&start_icon).exists() { start_icon = format!("{h}/.local/share/icons/casement-start.svg"); }
 
+    let kept = tray_lists(&shell::output("xfconf-query", &["-c", C, "-lv"]), |p| shell::output("xfconf-query", &["-c", C, "-p", p]));
     shell::quiet("xfconf-query", &["-c", C, "-p", "/plugins", "-r", "-R"]);
     shell::quiet("xfconf-query", &["-c", C, "-p", "/panels", "-r", "-R"]);
     arr("/panels", "int", &["1"]);
@@ -73,8 +97,11 @@ fn main() {
     let browser = browser.trim().trim_end_matches(".desktop");
     if docklike {
         q("/plugins/plugin-23", "string", "docklike");
-        let pinned = if browser.is_empty() { String::new() } else { format!("{browser};") };
-        write(&pdir.join("docklike-23.rc"), &format!("[user]\npinned=thunar;{pinned}xfce4-terminal;\nindicatorStyle=5\n\
+        let rc = pdir.join("docklike-23.rc");
+        // a rebuild (the installer's update) keeps the apps you pinned; a new taskbar gets File Explorer, the browser, Terminal
+        let pinned = kept_pins(&fs::read_to_string(&rc).unwrap_or_default())
+            .unwrap_or_else(|| format!("thunar;{}xfce4-terminal;", if browser.is_empty() { String::new() } else { format!("{browser};") }));
+        write(&rc, &format!("[user]\npinned={pinned}\nindicatorStyle=5\n\
             inactiveIndicatorStyle=5\nindicatorOrientation=1\nindicatorColorFromTheme=true\nnoWindowsListIfSingle=false\n\
             showPreviews=true\nforceIconSize=true\niconSize=30\nkeyComboActive=true\npreviewSleep=66\npreviewScale=0.16\n"));
     } else {
@@ -91,12 +118,18 @@ fn main() {
     q("/plugins/plugin-24", "string", "separator");
     q("/plugins/plugin-24/expand", "bool", "true");
     q("/plugins/plugin-24/style", "uint", "0");
-    // tray: Bluetooth's icon goes behind the ^ overflow arrow, like Windows 11
+    // tray: like Windows 11, every app's icon goes behind the ^ overflow arrow when it first appears (Wi-Fi, volume
+    // and Casement's own are brought back out by win11-quick-settings); Bluetooth's too
     q("/plugins/plugin-25", "string", "systray");
     q("/plugins/plugin-25/icon-size", "int", "24");
     q("/plugins/plugin-25/single-row", "bool", "true");
     q("/plugins/plugin-25/square-icons", "bool", "false");
-    arr("/plugins/plugin-25/hidden-items", "string", &["blueman"]);
+    q("/plugins/plugin-25/hide-new-items", "bool", "true");
+    if kept.is_empty() { arr("/plugins/plugin-25/hidden-items", "string", &["blueman"]); }
+    for (name, items) in kept.iter().filter(|(_, items)| !items.is_empty()) {
+        let items: Vec<&str> = items.iter().map(String::as_str).collect();
+        arr(&format!("/plugins/plugin-25/{name}"), "string", &items);
+    }
     ids.extend(["24", "25"]);
     // battery and brightness: one button drawn by win11-quick-settings (only where there is a battery or a backlight)
     let battery = fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten()
@@ -147,4 +180,28 @@ fn main() {
     let running = !shell::output("pgrep", &["-u", &unsafe { libc::getuid() }.to_string(), "-x", C]).is_empty();
     if !running || !shell::quiet(C, &["-r"]) { println!("(the panel starts with these settings when it next starts)"); }
     println!("taskbar built: {}", ids.join(" "));
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tray_lists_survive_a_rebuild() {
+        let listing = "/plugins/plugin-20   separator\n/plugins/plugin-31   systray\n/plugins/plugin-31/icon-size   24\n";
+        let read = |p: &str| match p {
+            "/plugins/plugin-31/hidden-items" => "Value is an array with 2 items:\n\nblueman\nClaude_status_icon_1\n".to_string(),
+            "/plugins/plugin-31/known-legacy-items" => "Value is an array with 1 items:\n\nWi-Fi network connection “Home” (70%)\n".to_string(),
+            _ => "Property \"x\" does not exist on channel \"xfce4-panel\".\n".to_string(),
+        };
+        let kept = super::tray_lists(listing, read);
+        assert_eq!(kept, vec![("hidden-items", vec!["blueman".to_string(), "Claude_status_icon_1".into()]),
+                              ("known-legacy-items", vec!["Wi-Fi network connection “Home” (70%)".to_string()])]);
+        assert!(super::tray_lists("/plugins/plugin-20   separator\n", read).is_empty()); // no tray yet: defaults
+    }
+
+    #[test]
+    fn pins_survive_a_rebuild() {
+        assert_eq!(super::kept_pins("[user]\npinned=thunar;steam;\niconSize=30\n").as_deref(), Some("thunar;steam;"));
+        assert_eq!(super::kept_pins("[user]\npinned=\n").as_deref(), Some("")); // all unpinned stays all unpinned
+        assert_eq!(super::kept_pins(""), None);                                  // new taskbar: the defaults
+    }
 }
