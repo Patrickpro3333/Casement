@@ -29,6 +29,7 @@ fn write(path: &Path, text: &str) {
 
 fn launcher(pdir: &Path, id: u32, file: &str, name: &str, exec: &str, icon: &str) {
     q(&format!("/plugins/plugin-{id}"), "string", "launcher");
+    q(&format!("/plugins/plugin-{id}/disable-tooltips"), "bool", "true"); // Windows shows no label over Start, Search or Task View
     write(&pdir.join(format!("launcher-{id}/{file}")),
           &format!("[Desktop Entry]\nType=Application\nName={name}\nExec={exec}\nIcon={icon}\nStartupNotify=false\n"));
     arr(&format!("/plugins/plugin-{id}/items"), "string", &[file]);
@@ -64,7 +65,6 @@ fn main() {
     q("/plugins/plugin-20/expand", "bool", if std::env::var("ALIGN").as_deref() == Ok("center") { "true" } else { "false" });
     q("/plugins/plugin-20/style", "uint", "0");
     launcher(&pdir, 32, "win11-start.desktop", "Start", &format!("{h}/.local/bin/win11 --start"), &start_icon);
-    q("/plugins/plugin-32/disable-tooltips", "bool", "true"); // Windows shows no label when you hover Start
     launcher(&pdir, 22, "win11-search.desktop", "Search", &format!("{h}/.local/bin/win11 --start"), "system-search-symbolic");
     launcher(&pdir, 31, "win11-taskview.desktop", "Task View", &format!("{h}/.local/bin/win11 --taskview"),
              &format!("{h}/.local/share/icons/win11-taskview.svg"));
