@@ -237,7 +237,7 @@ fn fix_tray_order() {
     if !items.contains(&"win11-quick-settings") { return; }
     let is_net = |i: &&str| {
         let l = i.to_lowercase();
-        ["wi-fi", "wired", "ethernet", "network", "vpn"].iter().any(|p| l.starts_with(p))
+        ["wi-fi", "wired", "ethernet", "network", "no network", "vpn"].iter().any(|p| l.starts_with(p))
     };
     let net: Vec<&str> = items.iter().copied().filter(is_net).collect();
     let rest: Vec<&str> = items.iter().copied().filter(|i| !is_net(i)).collect();
