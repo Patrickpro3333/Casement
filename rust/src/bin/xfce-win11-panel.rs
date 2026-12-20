@@ -123,9 +123,15 @@ fn main() {
     q("/plugins/plugin-27/tooltip-format", "string", "%A, %d %B %Y");
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
-    // Windows 11 has no icon here: a thin strip that says "Show desktop" on hover (the panel's own plugin says more)
-    launcher(&pdir, 30, "win11-showdesktop.desktop", "Show desktop", &format!("{h}/.local/bin/win11 --show-desktop"), "");
-    q("/plugins/plugin-30/disable-tooltips", "bool", "false");
+    // Windows 11 has no icon here: a thin strip that says "Show desktop" on hover. A launcher is always panel-sized
+    // and the panel's own plugin says more, so this is a text-less genmon with a click command.
+    q("/plugins/plugin-30", "string", "genmon");
+    q("/plugins/plugin-30/command", "string",
+      &format!("sh -c \"echo '<txt> </txt><click>{h}/.local/bin/win11 --show-desktop</click><tool>Show desktop</tool>'\""));
+    q("/plugins/plugin-30/font", "string", "Selawik 2");
+    q("/plugins/plugin-30/text", "string", "");
+    q("/plugins/plugin-30/update-period", "int", "3600000");
+    q("/plugins/plugin-30/use-label", "bool", "false");
     ids.push("27");
     // XFCE's notification button (LXQt has its own notifications)
     if !std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().contains("LXQt") {
