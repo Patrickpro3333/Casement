@@ -130,8 +130,8 @@ fn main() {
     q("/plugins/plugin-30/digital-layout", "uint", "1");
     q("/plugins/plugin-30/digital-date-format", "string", " ");
     q("/plugins/plugin-30/digital-date-font", "string", "Selawik 2");
-    q("/plugins/plugin-30/digital-time-format", "string", " ");
-    q("/plugins/plugin-30/digital-time-font", "string", "Selawik 2");
+    q("/plugins/plugin-30/digital-time-format", "string", "  "); // two spaces: the strip is about 6px wide
+    q("/plugins/plugin-30/digital-time-font", "string", "Selawik 8");
     q("/plugins/plugin-30/tooltip-format", "string", "Show desktop");
     q("/plugins/plugin-30/command", "string", &format!("{h}/.local/bin/win11 --show-desktop"));
     ids.push("27");
