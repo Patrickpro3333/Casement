@@ -31,7 +31,7 @@ fn user_entries() -> Entries {
 
 #[derive(Clone)]
 struct Ui { win: gtk::Window, search: gtk::SearchEntry, stack: gtk::Stack, pin_grid: gtk::Grid, rec_grid: gtk::Grid,
-            all_box: gtk::Box, recent_box: gtk::Grid, results: gtk::Box, bar: gtk::Box, line: gtk::Box, recents: gtk::Box }
+            all_box: gtk::Box, recent_box: gtk::Grid, results: gtk::Box, bar: gtk::Box, recents: gtk::Box }
 
 #[derive(Default)]
 pub struct State {
@@ -149,7 +149,6 @@ impl Qs {
         self.st.search_mode.set(search);
         u.search.set_text("");
         if search { u.search.style_context().add_class("sr-search") } else { u.search.style_context().remove_class("sr-search") }
-        u.line.set_visible(search);
         u.bar.set_visible(!search);
         self.start_view(self.home_view());
         let wa = workarea();
@@ -207,14 +206,6 @@ impl Qs {
         over.set_overlay_pass_through(&hint, true);
         let h = hint.clone();
         search.connect_changed(move |e| h.set_visible(e.text().is_empty()));
-        // Search's layout: a coloured line along the bottom of the box
-        let line = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["sr-line"]);
-        line.set_valign(gtk::Align::End);
-        line.set_margin_start(20);
-        line.set_margin_end(20);
-        line.set_size_request(-1, 2);
-        over.add_overlay(&line);
-        over.set_overlay_pass_through(&line, true);
         body.pack_start(&over, false, false, 0);
         let real = glib::real_name().to_string_lossy().to_string();
         let name = if !real.is_empty() && real != "Unknown" { real } else { glib::user_name().to_string_lossy().to_string() };
@@ -304,7 +295,7 @@ impl Qs {
         power.connect_clicked(|b| qs().sm_popup(power_entries(), b.upcast_ref(), Some((gdk::Gravity::North, gdk::Gravity::South)), None));
         bar.pack_end(&power, false, false, 0);
         outer.pack_end(&bar, false, false, 0);
-        Ui { win, search, stack, pin_grid, rec_grid, all_box, recent_box, results, bar, line, recents }
+        Ui { win, search, stack, pin_grid, rec_grid, all_box, recent_box, results, bar, recents }
     }
 
     /// The first page of the layout on screen: Start's Pinned and Recommended, or Search's Recent searches.
