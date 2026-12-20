@@ -124,11 +124,10 @@ fn main() {
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
     // Windows 11 has no icon here: a thin strip that says "Show desktop" on hover. A launcher is always panel-sized
-    // and the panel's own plugin says more, so this is a text-less genmon with a click command.
+    // and the panel's own plugin says more, so this is an image-only genmon (a blank 6px-wide picture) with a click command.
     q("/plugins/plugin-30", "string", "genmon");
     q("/plugins/plugin-30/command", "string",
-      &format!("sh -c \"echo '<txt>      </txt><txtclick>{h}/.local/bin/win11 --show-desktop</txtclick><tool>Show desktop</tool>'\""));
-    q("/plugins/plugin-30/font", "string", "Selawik 3");
+      &format!("sh -c \"echo '<img>{h}/.local/share/icons/win11-showdesktop.svg</img><click>{h}/.local/bin/win11 --show-desktop</click><tool>Show desktop</tool>'\""));
     q("/plugins/plugin-30/text", "string", "");
     q("/plugins/plugin-30/update-period", "int", "3600000");
     q("/plugins/plugin-30/use-label", "bool", "false");
