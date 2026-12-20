@@ -9,9 +9,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 // everything this changes, relative to ~/.config; MADE is created here and removed by --undo
-const FILES: [&str; 7] = ["lxqt/session.conf", "lxqt/lxqt.conf", "lxqt/globalkeyshortcuts.conf",
+const FILES: [&str; 8] = ["lxqt/session.conf", "lxqt/lxqt.conf", "lxqt/globalkeyshortcuts.conf",
                           "pcmanfm-qt/lxqt/settings.conf", "gtk-3.0/settings.ini", "autostart/lxqt-panel.desktop",
-                          "autostart/lxqt-clip-autostart.desktop"];
+                          "autostart/lxqt-clip-autostart.desktop", "autostart/lxqt-qlipper-autostart.desktop"];
+/// LXQt programs switched off inside LXQt (autostart name, fallback Name and Exec): its panel, and its clipboard
+/// manager, which adds a second clipboard icon to the tray (Casement has its own history, Win+V): lxqt-clip on
+/// LXQt 2, Qlipper on LXQt 1 (Ubuntu 24.04).
+const SWITCHED_OFF: [(&str, &str); 3] = [("lxqt-panel", "LXQt Panel\nExec=lxqt-panel"), ("lxqt-clip-autostart", "lxqt-clip\nExec=lxqt-clip"),
+                                         ("lxqt-qlipper-autostart", "Qlipper\nExec=qlipper")];
 const MADE: [&str; 1] = ["autostart/casement-taskbar.desktop"];
 const ACCENT: &str = "#4cc2ff"; // Windows 11 dark-mode accent
 
@@ -172,10 +177,9 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     shortcuts(&mut c, &bin.join("win11").to_string_lossy(), &bin.to_string_lossy());
     c.save(&p)?;
 
-    // taskbar: LXQt's panel off, Casement's on (inside LXQt only). Its clipboard manager goes too: it adds a second
-    // clipboard icon to the tray, and Casement has its own history (Win+V)
+    // taskbar: LXQt's panel off, Casement's on (inside LXQt only); its clipboard manager off too (SWITCHED_OFF)
     fs::create_dir_all(cfg.join("autostart"))?;
-    for (name, fallback) in [("lxqt-panel", "LXQt Panel\nExec=lxqt-panel"), ("lxqt-clip-autostart", "lxqt-clip\nExec=lxqt-clip")] {
+    for (name, fallback) in SWITCHED_OFF {
         let text = fs::read_to_string(format!("/etc/xdg/autostart/{name}.desktop"))
             .unwrap_or_else(|_| format!("[Desktop Entry]\nType=Application\nName={fallback}\n"));
         fs::write(cfg.join(format!("autostart/{name}.desktop")), text.trim_end_matches('\n').replace("\nHidden=true", "") + "\nHidden=true\n")?;
@@ -197,6 +201,13 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn uninstall_restores_what_is_switched_off() {
+        for (name, _) in super::SWITCHED_OFF {
+            assert!(super::FILES.contains(&format!("autostart/{name}.desktop").as_str()), "{name} is not backed up");
+        }
+    }
+
     use super::*;
     #[test]
     fn ini_round_trip_and_shortcuts() {

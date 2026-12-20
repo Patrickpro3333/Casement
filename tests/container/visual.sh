@@ -5,7 +5,9 @@
 mode=$1 name=$2
 pass=0 fail=0
 ok() { if eval "$2"; then echo "  ok    $1"; pass=$((pass + 1)); else echo "  FAIL  $1"; fail=$((fail + 1)); fi; }
-shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 -i :5 -frames:v 1 "$1"; }
+# the screen's real size: XFCE's display settings may change the one Xvfb started with (Arch: 1280x1024)
+size() { xwininfo -root -display :5 | awk '/Width:/ {w = $2} /Height:/ {h = $2} END {print w "x" h}'; }
+shot() { ffmpeg -loglevel error -y -f x11grab -video_size "$(size)" -i :5 -frames:v 1 "$1"; }
 running() { pgrep -u "$(id -u)" -x "$1" >/dev/null; }
 
 export DISPLAY=:5
@@ -23,8 +25,8 @@ ok "first-run settings applied"            '[ ! -e ~/.config/autostart/casement-
 
 # two windows, so the taskbar and Task View have something to show
 (xfce4-terminal >/dev/null 2>&1 &); (thunar >/dev/null 2>&1 &); sleep 4
-ffmpeg -loglevel error -f x11grab -framerate 12 -video_size 1920x1080 -i :5 -t 26 \
-       -vf scale=1280:720 -c:v libvpx -b:v 1500k -an /tmp/$name.webm &
+ffmpeg -loglevel error -f x11grab -framerate 12 -video_size "$(size)" -i :5 -t 26 \
+       -vf scale=-2:720 -c:v libvpx -b:v 1500k -an /tmp/$name.webm &
 rec=$!
 sleep 2;  shot /tmp/$name-desktop.png
 # every mapped window, to explain anything odd on screen
