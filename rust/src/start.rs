@@ -4,7 +4,7 @@ use crate::apps::{self, app_info};
 use crate::flyout::{css, workarea};
 use crate::{qs, sys, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -29,12 +29,13 @@ fn user_entries() -> Entries {
          ("system-log-out", "Sign out", Action::Cmd(&["xfce4-session-logout", "--logout", "--fast"]))]
 }
 
+#[derive(Clone)]
 struct Ui { win: gtk::Window, search: gtk::SearchEntry, stack: gtk::Stack, pin_grid: gtk::Grid, rec_grid: gtk::Grid,
             all_box: gtk::Box, recent_box: gtk::Grid, results: gtk::Box }
 
 #[derive(Default)]
 pub struct State {
-    ui: OnceCell<Ui>,
+    ui: RefCell<Option<Ui>>,
     closed_at: Cell<Option<Instant>>,
     menu_open: Cell<bool>,
     apps: RefCell<Option<Vec<gio::AppInfo>>>,
@@ -42,6 +43,8 @@ pub struct State {
     best: RefCell<Option<Rc<dyn Fn()>>>,
     menu: RefCell<Option<gtk::Menu>>,
 }
+
+impl State { fn ui(&self) -> Option<Ui> { self.ui.borrow().clone() } }
 
 fn pin_file() -> String { sys::home(".config/win11/start-pinned.json") }
 
@@ -97,7 +100,7 @@ fn recent_items(limit: usize) -> Vec<gtk::RecentInfo> {
 impl Qs {
     pub fn toggle_start(&self) {
         let st = &self.st;
-        if st.ui.get().is_some_and(|u| u.win.is_visible()) {
+        if st.ui().is_some_and(|u| u.win.is_visible()) {
             self.close_start();
             st.closed_at.set(None); // closed by this press itself: the next press may open it at once
         } else if st.closed_at.get().map_or(true, |t| t.elapsed() > Duration::from_millis(350)) {
@@ -107,14 +110,24 @@ impl Qs {
     }
 
     pub fn close_start(&self) {
-        if let Some(u) = self.st.ui.get().filter(|u| u.win.is_visible()) {
+        if let Some(u) = self.st.ui().filter(|u| u.win.is_visible()) {
             u.win.hide();
             self.st.closed_at.set(Some(Instant::now()));
+            // nothing stays built while Start is closed; the next open rebuilds it
+            self.st.ui.borrow_mut().take();
+            self.st.apps.borrow_mut().take();
+            self.st.all_built.set(false);
+            *self.st.best.borrow_mut() = None;
+            glib::idle_add_local_once(move || { unsafe { u.win.destroy() }; crate::sys::trim(); });
         }
     }
 
     fn show_start(&self) {
-        let u = self.st.ui.get_or_init(|| { let u = self.build_start(); u.win.show_all(); u.win.hide(); u });
+        let u = self.st.ui().unwrap_or_else(|| {
+            let u = self.build_start(); u.win.show_all(); u.win.hide();
+            *self.st.ui.borrow_mut() = Some(u.clone());
+            u
+        });
         u.search.set_text("");
         self.start_view("home");
         self.sm_fill_pins();
@@ -156,7 +169,7 @@ impl Qs {
             use gdk::keys::constants as k;
             if [k::Down, k::Tab].contains(&e.keyval()) {
                 let q = qs();
-                if let Some(c) = q.st.ui.get().and_then(|u| u.stack.visible_child()) {
+                if let Some(c) = q.st.ui().and_then(|u| u.stack.visible_child()) {
                     if c.child_focus(gtk::DirectionType::TabForward) { return glib::Propagation::Stop; }
                 }
             }
@@ -240,7 +253,7 @@ impl Qs {
     }
 
     fn start_view(&self, name: &str) {
-        let Some(u) = self.st.ui.get() else { return };
+        let Some(u) = self.st.ui() else { return };
         match name { "all" => self.sm_fill_all(), "recent" => self.sm_fill_recent(&u.recent_box, 30, 2), _ => {} }
         u.stack.set_visible_child_name(name);
         let Some(child) = u.stack.visible_child() else { return };
@@ -337,7 +350,7 @@ impl Qs {
     }
 
     fn sm_fill_pins(&self) {
-        let Some(u) = self.st.ui.get() else { return };
+        let Some(u) = self.st.ui() else { return };
         clear(&u.pin_grid);
         let apps: Vec<_> = self.sm_pins().iter().filter_map(|p| app_info(p)).collect();
         for (i, info) in apps.iter().enumerate() {
@@ -386,7 +399,7 @@ impl Qs {
     fn sm_fill_all(&self) {
         let apps = self.sm_all_apps();
         if self.st.all_built.get() { return; }
-        let Some(u) = self.st.ui.get() else { return };
+        let Some(u) = self.st.ui() else { return };
         clear(&u.all_box);
         let mut letter = String::new();
         for a in apps {
@@ -408,7 +421,7 @@ impl Qs {
     }
 
     fn on_start_search(&self, entry: &gtk::SearchEntry) {
-        let Some(u) = self.st.ui.get() else { return };
+        let Some(u) = self.st.ui() else { return };
         let text = entry.text().trim().to_string();
         if text.is_empty() {
             *self.st.best.borrow_mut() = None;
@@ -473,7 +486,7 @@ impl Qs {
 
     fn on_start_key(&self, e: &gdk::EventKey) -> glib::Propagation {
         use gdk::keys::constants as k;
-        let Some(u) = self.st.ui.get() else { return glib::Propagation::Proceed };
+        let Some(u) = self.st.ui() else { return glib::Propagation::Proceed };
         if e.keyval() == k::Escape {
             if !u.search.text().is_empty() { u.search.set_text(""); }
             else if u.stack.visible_child_name().as_deref() != Some("home") { self.start_view("home"); }
@@ -490,7 +503,7 @@ impl Qs {
     }
 
     fn start_focus_check(&self) {
-        if let Some(u) = self.st.ui.get() {
+        if let Some(u) = self.st.ui() {
             if u.win.is_visible() && !self.st.menu_open.get() && !u.win.is_active() { self.close_start(); }
         }
     }
@@ -512,7 +525,7 @@ impl Qs {
             f => f,
         })).collect();
         let menu = icon_menu(wrapped);
-        if let Some(u) = self.st.ui.get() { menu.set_attach_widget(Some(&u.win)); }
+        if let Some(u) = self.st.ui() { menu.set_attach_widget(Some(&u.win)); }
         self.st.menu_open.set(true);
         let tip = widget.has_tooltip();
         if tip { widget.set_has_tooltip(false); } // its tooltip would draw over the menu's items

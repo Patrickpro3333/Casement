@@ -19,5 +19,8 @@ serde_json = "1"
 libc = "0.2"
 
 [profile.release]
-lto = true
+lto = "fat"
 strip = true
+opt-level = "s"
+codegen-units = 1
+panic = "abort"

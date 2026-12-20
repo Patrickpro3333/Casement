@@ -83,3 +83,15 @@ mod tests {
         assert_eq!(run(&["no-such-program-here"]), "");
     }
 }
+
+/// Hand freed heap pages back to the system (the app idles for hours, so this is where its RAM goes down).
+pub fn trim() { unsafe { libc::malloc_trim(0); } }
+
+/// One malloc arena and early trimming; call before any thread starts.
+pub fn tune_malloc() {
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 1);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 128 * 1024);
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024);
+    }
+}
