@@ -227,7 +227,6 @@ menu, .menu, .context-menu, menuitem { border-radius: 0; }
 /* Search (the Search button, Win+S): Start's window in Windows 11's search layout */
 .sm-search.sr-search { border-radius: 20px; min-height: 40px; background-color: rgba(255, 255, 255, 0.04); }
 .sm-search.sr-search:focus { border-color: rgba(255, 255, 255, 0.10); background-color: rgba(255, 255, 255, 0.06); }
-.sr-line { min-height: 2px; border-radius: 1px; background-image: linear-gradient(to right, #4cc2ff, #9b6cff 55%, #f7a35c); }
 .sr-title { font-size: 14pt; font-weight: 600; color: #ffffff; }
 .sr-item { border-radius: 6px; border: 1px solid transparent; }
 .sr-item.sr-hover { background-color: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.06); }
