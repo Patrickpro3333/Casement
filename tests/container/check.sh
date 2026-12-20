@@ -8,7 +8,7 @@ ok "all of Casement's programs linked" '[ "$(ls ~/Casement/rust/src/bin/*.rs | w
 ok "Casement sign-in choice"          'grep -q casement-session /usr/share/xsessions/casement.desktop && [ -x /usr/local/bin/casement-session ]'
 ok "first-run settings queued"        '[ -f ~/.config/autostart/casement-first-run.desktop ]'
 ok "Fluent theme (window + apps)"     '[ -d ~/.themes/Fluent-round-Dark/gtk-3.0 ] && [ -d ~/.themes/Fluent-round-Dark/xfwm4 ]'
-ok "Win11 icons"                      '[ -d ~/.local/share/icons/Win11-dark ]'
+ok "Win11 icons + Fluent icons"       '[ -d ~/.local/share/icons/Win11-dark ] && [ -f ~/.local/share/icons/Casement-Fluent/symbolic/system-search-symbolic.svg ]'
 ok "We10XOS cursors"                  '[ -d ~/.local/share/icons/We10XOS-cursors ] || [ -d ~/.icons/We10XOS-cursors ]'
 ok "Selawik font"                     'fc-list | grep -q -i selawik'
 ok "battery/brightness plugin"        'plugins | grep -q libgenmon'

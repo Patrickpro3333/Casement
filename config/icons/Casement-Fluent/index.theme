@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=Casement-Fluent
+Comment=Windows 11's own interface icons (Microsoft Fluent System Icons, MIT license) on top of Win11-dark
+Inherits=Win11-dark,hicolor
+Directories=symbolic
+
+[symbolic]
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
