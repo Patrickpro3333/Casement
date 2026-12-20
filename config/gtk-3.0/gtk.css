@@ -15,16 +15,16 @@
   background-size: 8px 4px;
 }
 .xfce4-panel.background button.active_group {
-  background-color: rgba(255, 255, 255, 0.09);
+  background-color: rgba(255, 255, 255, 0.055); /* Windows 11's focused tile: grey 41 on the taskbar */
   background-image: url("../../.local/share/xfce-win11/pill-active.svg");
   background-size: 20px 4px;
 }
 .xfce4-panel.background button.hover_group {
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.045);
   border-radius: 4px;
 }
 .xfce4-panel.background button.active_group.hover_group {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 /* same-size 40x40 buttons, inset 4px from the taskbar edge like Windows 11 (48px a button, as before) */
@@ -46,15 +46,17 @@
   border-radius: 4px;
 }
 #docklike-23 button.active_group {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035);
 }
 
 /* An app with several windows (Docklike's many_group), while it is the focused app: one button, and the edge of a
    second tile peeks out on its right, as in Windows 11 (a 2 px gap in the taskbar's colour, then a sliver 3 px wide,
    inset 2 px top and bottom, with a faintly lighter right edge). Shadows draw outside the button, so nothing moves. */
 #docklike-23 button.active_group.many_group {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), /* GTK draws later shadows on top: edge, sliver, then the gap */
-              8px 0 0 -2px rgba(255, 255, 255, 0.04), 7px 0 0 -2px rgba(255, 255, 255, 0.09), 2px 0 0 0 #1c1c20;
+  /* solid colours (the focused tile's grey over the taskbar), so the layers don't add up; GTK draws later shadows on
+     top: the rim, the sliver, then the gap */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035),
+              8px 0 0 -2px #303033, 7px 0 0 -2px #29292c, 2px 0 0 0 #1c1c20;
 }
 
 /* Start, Search and Task View: the same 40x40 rounded tile, inset 4px, as the taskbar apps (the theme's
