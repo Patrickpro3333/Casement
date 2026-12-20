@@ -72,8 +72,10 @@
 
 /* Windows 11's taskbar search box: the Search launcher shows its label, drawn as a rounded pill */
 #launcher-22 button {
-  border-radius: 18px; min-width: 190px; margin: 6px 4px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.10);
-  background-image: none; background-color: rgba(255, 255, 255, 0.07); box-shadow: none;
+  border-radius: 18px; min-width: 190px; margin: 6px 4px; padding: 0 14px 0 38px; border: 1px solid rgba(255, 255, 255, 0.10);
+  background-color: rgba(255, 255, 255, 0.07); box-shadow: none;
+  background-image: url("../../.local/share/icons/casement-search.svg"); background-repeat: no-repeat;
+  background-position: 14px 50%; background-size: 16px 16px;
 }
 #launcher-22 button:hover { background-color: rgba(255, 255, 255, 0.11); }
-#launcher-22 button label { color: rgba(255, 255, 255, 0.72); }
+#launcher-22 button label { color: rgba(255, 255, 255, 0.72); margin-right: 70px; }
