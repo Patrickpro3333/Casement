@@ -123,8 +123,6 @@ fn main() {
     q("/plugins/plugin-27/tooltip-format", "string", "%A, %d %B %Y");
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
-    q("/plugins/plugin-29", "string", "separator");
-    q("/plugins/plugin-29/style", "uint", "1");
     // our own button instead of the panel's Show Desktop plugin, whose hover text cannot be turned off
     launcher(&pdir, 30, "win11-showdesktop.desktop", "Show desktop", &format!("{h}/.local/bin/win11 --show-desktop"),
              &format!("{h}/.local/share/icons/win11-showdesktop.svg"));
@@ -134,7 +132,7 @@ fn main() {
         q("/plugins/plugin-28", "string", "notification-plugin");
         ids.push("28");
     }
-    ids.extend(["29", "30"]);
+    ids.push("30");
 
     arr("/panels/panel-1/plugin-ids", "int", &ids);
     // only a running panel is restarted: with none, "xfce4-panel -r" becomes the panel itself and never returns
