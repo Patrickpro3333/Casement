@@ -129,6 +129,7 @@ impl Qs {
         q.refresh_battery();
         q.refresh_brightness();
         flyout::watch_pulse();
+        sys::boost_priority();
         glib::idle_add_local_once(|| qs().prebuild_start());
         glib::timeout_add_seconds_local_once(3, || { fix_tray_order(); });
         glib::timeout_add_seconds_local(30, || { fix_tray_order(); sys::trim(); glib::ControlFlow::Continue });

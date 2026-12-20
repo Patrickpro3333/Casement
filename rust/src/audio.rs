@@ -160,6 +160,7 @@ impl Tick {
                 ca_proplist_sets(p, k.as_ptr(), v.as_ptr());
             }
             ca_context_cache_full(ctx, p);
+            crate::sys::boost_priority(); // the sound thread libcanberra just started, too
             self.props.set(p);
             self.ctx.set(Some(ctx));
         }
