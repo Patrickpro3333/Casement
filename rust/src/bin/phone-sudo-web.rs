@@ -81,6 +81,17 @@ fn read_request(r: &mut impl BufRead) -> Result<Request, u16> {
     Ok(req)
 }
 
+/// Browsers always send Host. A page on another site whose name was re-pointed at 127.0.0.1 (DNS rebinding) counts as
+/// "same origin" and could set X-Forwarded-For itself, so only the names this server is reached by are let in:
+/// localhost, an address, or a tailnet name. A request with no Host (not a browser) is left to the address check.
+fn host_ok(host: Option<&str>) -> bool {
+    let Some(h) = host else { return true };
+    let h = h.trim().to_ascii_lowercase();
+    let name = if h.starts_with('[') { return true } else { h.rsplit_once(':').map_or(h.as_str(), |(n, _)| n) };
+    let name = name.trim_end_matches('.');
+    name == "localhost" || name.parse::<IpAddr>().is_ok() || name.ends_with(".ts.net")
+}
+
 /// The response's status, content type and body.
 fn respond(req: &Request, allowed: &[IpAddr]) -> (u16, &'static str, Vec<u8>) {
     LAST.store(now(), Ordering::Relaxed);
@@ -90,6 +101,7 @@ fn respond(req: &Request, allowed: &[IpAddr]) -> (u16, &'static str, Vec<u8>) {
         eprintln!("refused a request from {}", if caller.is_empty() { "(no address)" } else { caller });
         return (403, "text/plain", b"Forbidden".to_vec());
     }
+    if !host_ok(req.header("Host")) { return (403, "text/plain", b"Forbidden".to_vec()); }
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/") => (200, "text/html; charset=utf-8", PAGE.as_bytes().to_vec()),
         ("GET", "/screen") => {
@@ -134,7 +146,7 @@ fn main() {
         // started by phone-sudo-web.socket when the page is opened: give the memory back after 5 minutes without visits
         std::thread::spawn(|| loop {
             std::thread::sleep(Duration::from_secs(30));
-            if now() - LAST.load(Ordering::Relaxed) >= 300 { std::process::exit(0); }
+            if now().saturating_sub(LAST.load(Ordering::Relaxed)) >= 300 { std::process::exit(0); }
         });
         unsafe { TcpListener::from_raw_fd(3) }
     } else {
@@ -172,6 +184,18 @@ mod tests {
         assert_eq!(get("X-Nothing: 1"), 403);
         let post = respond(&req("POST /type HTTP/1.1\r\nX-Forwarded-For: 100.64.0.1\r\n\r\n").unwrap(), &[phone]).0;
         assert_eq!(post, 403);  // without the page's own header
+    }
+    #[test]
+    fn only_our_host_names() {
+        let phone: IpAddr = "100.64.0.1".parse().unwrap();
+        let get = |host: &str| respond(&req(&format!("GET /nope HTTP/1.1\r\n{host}X-Forwarded-For: 100.64.0.1\r\n\r\n")).unwrap(), &[phone]).0;
+        assert_eq!(get(""), 404);
+        for ok in ["127.0.0.1:7682", "localhost", "[::1]:7682", "pc.tail1234.ts.net", "PC.tail1234.ts.net."] {
+            assert_eq!(get(&format!("Host: {ok}\r\n")), 404, "{ok}");
+        }
+        for bad in ["evil.example", "evil.example:7682", "pc.tail1234.ts.net.evil.example", "ts.net.evil.example"] {
+            assert_eq!(get(&format!("Host: {bad}\r\n")), 403, "{bad}");
+        }
     }
 }
 

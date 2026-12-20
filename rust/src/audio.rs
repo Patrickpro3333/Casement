@@ -33,7 +33,8 @@ pub fn volume() -> i32 {
 
 pub fn muted() -> bool {
     if let Some(m) = AUDIO.with_borrow(|a| a.m) { return m; }
-    let m = run(&["pactl", "get-sink-mute", "@DEFAULT_SINK@"]).contains("yes");
+    // LC_ALL=C: pactl translates its answer ("Mute: ja", "Silencio: sí"), so "yes" is only found in English
+    let m = run(&["env", "LC_ALL=C", "pactl", "get-sink-mute", "@DEFAULT_SINK@"]).contains("yes");
     AUDIO.with_borrow_mut(|a| a.m = Some(m));
     m
 }
