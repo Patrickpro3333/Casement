@@ -61,7 +61,7 @@ arch)
     CORE="xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfconf thunar xfce4-terminal xfce4-notifyd
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
           libwnck3 at-spi2-core libdbusmenu-gtk3 libpulse upower xdg-utils xorg-server xorg-xrandr git curl unzip sassc"
-    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
+    EXTRA="network-manager-applet xfce4-docklike-plugin power-profiles-daemon gtk-engine-murrine"
     BUILD="base-devel meson ninja libxfce4windowing"
     APP_BUILD="gcc pkgconf gtk3 libwnck3 libcanberra libxtst libxcomposite libxdamage" RUST="rust"
     install_pkgs() { sudo_ pacman -S --needed --noconfirm "$@"; }
@@ -71,7 +71,7 @@ debian)
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
           libwnck-3-0 at-spi2-core libdbusmenu-gtk3-4 pulseaudio-utils upower xdg-utils x11-xserver-utils xserver-xorg
           libglib2.0-bin procps git curl unzip sassc"
-    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk2-engines-murrine"
+    EXTRA="network-manager-gnome xfce4-docklike-plugin power-profiles-daemon gtk2-engines-murrine"
     BUILD="build-essential patch meson ninja-build pkg-config libgtk-3-dev libxfce4panel-2.0-dev libxfce4ui-2-dev
            libxfce4util-dev libxfce4windowing-0-dev libx11-dev libxi-dev gettext"
     APP_BUILD="build-essential pkg-config libgtk-3-dev libwnck-3-dev libcanberra-dev libxtst-dev libxcomposite-dev libxdamage-dev" RUST="cargo rustc"
@@ -82,7 +82,7 @@ fedora)
           xfce4-power-manager xfce4-screensaver xfce4-appfinder xfce4-taskmanager xfce4-screenshooter xfce4-genmon-plugin
           libwnck3 at-spi2-core libdbusmenu-gtk3 pulseaudio-utils upower xdg-utils xrandr xorg-x11-server-Xorg procps-ng
           git curl unzip sassc"
-    EXTRA="xfce4-docklike-plugin power-profiles-daemon gtk-murrine-engine"
+    EXTRA="network-manager-applet xfce4-docklike-plugin power-profiles-daemon gtk-murrine-engine"
     BUILD="gcc-c++ patch meson ninja-build pkgconf-pkg-config gtk3-devel xfce4-panel-devel libxfce4ui-devel libxfce4util-devel
            libxfce4windowing-devel libX11-devel libXi-devel gettext"
     APP_BUILD="gcc pkgconf-pkg-config gtk3-devel libwnck3-devel libcanberra-devel libXtst-devel libXcomposite-devel libXdamage-devel" RUST="cargo rust"
