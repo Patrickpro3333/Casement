@@ -9,6 +9,13 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 const CLIP_MAX: usize = 25;
+/// Pictures are kept as pixels (a 1500x1500 one is 9 MB, a 4K screenshot 33 MB): the history holds at most this
+/// much of them, oldest dropped first, and a single picture over it is not kept at all.
+const CLIP_IMAGE_BYTES: usize = 64 << 20;
+
+fn image_bytes(i: &Item) -> usize {
+    match i { Item::Image(p) => p.rowstride().max(0) as usize * p.height().max(0) as usize, Item::Text(_) => 0 }
+}
 
 #[derive(Clone, PartialEq)]
 pub enum Item { Text(String), Image(Pixbuf) }
@@ -30,8 +37,11 @@ pub fn add_item(items: &mut Vec<Item>, item: Item) -> bool {
         if t.trim().is_empty() || t.len() > 1_000_000 { return false; }
         items.retain(|i| *i != item);
     }
+    if image_bytes(&item) > CLIP_IMAGE_BYTES { return false; }
     items.insert(0, item);
     items.truncate(CLIP_MAX);
+    let mut total = 0;
+    items.retain(|i| { total += image_bytes(i); total <= CLIP_IMAGE_BYTES || image_bytes(i) == 0 });
     true
 }
 
@@ -244,5 +254,15 @@ mod tests {
         assert!(v == vec![Item::Text("a".into()), Item::Text("b".into())]);
         for n in 0..40 { add_item(&mut v, Item::Text(n.to_string())); }
         assert_eq!(v.len(), CLIP_MAX);
+    }
+    #[test]
+    fn pictures_stay_within_their_budget() {
+        let pic = |side| Item::Image(Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, true, 8, side, side).unwrap());
+        let mut v = vec![Item::Text("kept".into())];
+        for _ in 0..10 { assert!(add_item(&mut v, pic(1500))); }             // 9 MB each: only the newest 7 fit in 64 MB
+        let n = v.iter().filter(|i| matches!(i, Item::Image(_))).count();
+        assert!(n == 7 && v.len() == 8 && v.iter().map(image_bytes).sum::<usize>() <= CLIP_IMAGE_BYTES, "{n} pictures");
+        assert!(!add_item(&mut v, pic(5000)));                                // 100 MB: not kept
+        assert!(v.contains(&Item::Text("kept".into())));
     }
 }
