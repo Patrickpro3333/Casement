@@ -235,7 +235,7 @@ build_app() {   # all of Casement's programs, in Rust
     command -v cargo >/dev/null || install_pkgs $RUST >/dev/null || true
     if [[ $DRY != 1 ]] && ! new_enough cargo; then   # the system's Rust is too old (or missing): Rust's own installer
         [[ -x $HOME/.cargo/bin/cargo ]] && new_enough "$HOME/.cargo/bin/cargo" ||
-            run bash -c "curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path >/dev/null 2>&1" || return 1
+            run bash -c "set -o pipefail; curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path >/dev/null 2>&1" || return 1
         cargo=$HOME/.cargo/bin/cargo
     fi
     note "building it (a few minutes the first time)"
