@@ -27,10 +27,18 @@ struct Signout { win: gtk::Window, list: gtk::Box, cancel: gtk::Button, corner: 
                  status: gtk::Box, status_label: gtk::Label }
 pub struct Card { pub button: gtk::Button, live: Option<(Window, gtk::Image, i32, i32)> }
 struct AltTab { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
-                grab_tries: Cell<u32>, live_next: Cell<usize>, scroll: gtk::ScrolledWindow }
+                grab_tries: Cell<u32>, live_next: Cell<usize>, scroll: gtk::ScrolledWindow, rows: gtk::Box, per_row: usize }
 struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, index: Cell<usize> }
 
-const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels
+const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels (at most: smaller when more cards share a row)
+const AT_PER_ROW: usize = 5;   // Alt+Tab: up to this many windows in one row; more continue on the next rows
+
+/// Alt+Tab's layout for n windows: (cards per row, thumbnail height) so that a full row fits in `width` pixels.
+/// A card is its picture (up to 29/15 of its height wide) plus 24 px of border, padding and spacing.
+fn alttab_layout(n: usize, width: i32) -> (usize, i32) {
+    let per_row = n.clamp(1, AT_PER_ROW);
+    (per_row, AT_THUMB_H.min((width / per_row as i32 - 24) * 15 / 29).max(80))
+}
 
 fn is_task(w: &Window, dialogs: bool) -> bool {
     (w.window_type() == wnck::NORMAL || (dialogs && w.window_type() == wnck::DIALOG)) && !w.is_skip_tasklist()
@@ -397,29 +405,35 @@ impl Qs {
             glib::Propagation::Stop
         });
         let d = gdk::Display::default().unwrap();
-        let mon_w = d.primary_monitor().or_else(|| d.monitor(0)).map_or(1280, |m| m.geometry().width());
-        // every window its own card, side by side in one row: never grouped, never wrapped onto a second row; a row
-        // wider than the screen scrolls sideways, keeping the selected card in view (alttab_set)
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let mon = d.primary_monitor().or_else(|| d.monitor(0)).map_or(gdk::Rectangle::new(0, 0, 1280, 1024), |m| m.geometry());
+        // every window its own card, side by side; up to AT_PER_ROW in one row (sized to fit across the screen),
+        // more windows continue on the next rows; rows taller than the screen scroll, keeping the selection in view
+        let width = (mon.width() as f64 * 0.92) as i32 - 30;
+        let (per_row, th) = alttab_layout(wins.len(), width);
+        let rows = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let cards: Vec<Card> = wins.iter().enumerate().map(|(i, w)| {
-            let c = self.alttab_card(w, AT_THUMB_H);
+            if i % per_row == 0 { rows.pack_start(&gtk::Box::new(gtk::Orientation::Horizontal, 6), false, false, 0); }
+            let c = self.alttab_card(w, th);
             c.button.connect_clicked(move |_| { let q = qs(); q.alttab_set(i); q.alttab_commit(); });
-            row.pack_start(&c.button, false, false, 0);
+            if let Some(row) = rows.children().last().and_then(|r| r.downcast_ref::<gtk::Box>().cloned()) {
+                row.pack_start(&c.button, false, false, 0);
+            }
             c
         }).collect();
         let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
-        scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
+        scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::External);
         scroll.set_propagate_natural_width(true);
         scroll.set_propagate_natural_height(true);
-        scroll.set_max_content_width((mon_w as f64 * 0.92) as i32 - 30);
-        scroll.add(&row);
+        scroll.set_max_content_width(width);
+        scroll.set_max_content_height((mon.height() as f64 * 0.86) as i32);
+        scroll.add(&rows);
         let panel = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["at-panel"]);
         panel.add(&scroll);
         win.add(&panel);
         set_selected(&cards, index);
         win.show_all();
         *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
-                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), scroll });
+                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), scroll, rows, per_row });
         glib::idle_add_local_once(move || qs().alttab_set(index)); // once laid out: scroll the selected card into view
         glib::timeout_add_local(Duration::from_millis(15), || qs().alttab_grab());
         let w = win.clone();
@@ -455,10 +469,15 @@ impl Qs {
         if let Some(a) = self.wn.alttab.borrow().as_ref() {
             a.index.set(i);
             set_selected(&a.cards, i);
-            // the row scrolls sideways when wider than the screen: keep the selected card in view
-            let (adj, card) = (a.scroll.hadjustment(), a.cards[i].button.allocation());
-            let (x, w, page) = (card.x() as f64, card.width() as f64, adj.page_size());
-            if x < adj.value() { adj.set_value(x) } else if x + w > adj.value() + page { adj.set_value(x + w - page) }
+            // rows taller (or a row wider) than the screen scroll: keep the selected card in view
+            let card = &a.cards[i].button;
+            if let Some((x, y)) = card.translate_coordinates(&a.rows, 0, 0) {
+                let size = card.allocation();
+                for (adj, at, len) in [(a.scroll.hadjustment(), x, size.width()), (a.scroll.vadjustment(), y, size.height())] {
+                    let (at, len, page) = (at as f64, len as f64, adj.page_size());
+                    if at < adj.value() { adj.set_value(at) } else if at + len > adj.value() + page { adj.set_value(at + len - page) }
+                }
+            }
         }
     }
 
@@ -492,8 +511,12 @@ impl Qs {
         use gdk::keys::constants as k;
         let kv = e.keyval();
         if kv == k::ISO_Left_Tab || (kv == k::Tab && e.state().contains(gdk::ModifierType::SHIFT_MASK)) { self.alttab_move(-1); }
-        else if [k::Tab, k::Right, k::Down].contains(&kv) { self.alttab_move(1); }
-        else if [k::Left, k::Up].contains(&kv) { self.alttab_move(-1); }
+        else if [k::Tab, k::Right].contains(&kv) { self.alttab_move(1); }
+        else if kv == k::Left { self.alttab_move(-1); }
+        else if [k::Down, k::Up].contains(&kv) {   // a row down or up (with one row: the next or previous window)
+            let per_row = self.wn.alttab.borrow().as_ref().map_or(1, |a| if a.windows.len() > a.per_row { a.per_row } else { 1 });
+            self.alttab_move(if kv == k::Down { per_row as i32 } else { -(per_row as i32) });
+        }
         else if [k::Return, k::KP_Enter, k::space].contains(&kv) { self.alttab_commit(); }
         else if kv == k::Escape { self.alttab_close(); }
     }
@@ -745,5 +768,20 @@ mod tests {
         assert_eq!(zone_of((2, 3, 600, 960), &z), "left"); // a terminal a little short
         assert_eq!(zone_of((640, 0, 640, 488), &z), "tr");
         assert_eq!(zone_of((100, 100, 500, 500), &z), "normal");
+    }
+}
+
+#[cfg(test)]
+mod alttab_tests {
+    #[test]
+    fn rows_of_five_that_fit_the_screen() {
+        let w = 1736; // 1920 px screen, 92% less the panel's padding
+        assert_eq!(super::alttab_layout(1, w), (1, super::AT_THUMB_H));   // few windows: full-size pictures
+        assert_eq!(super::alttab_layout(3, w), (3, super::AT_THUMB_H));
+        let (per_row, th) = super::alttab_layout(5, w);
+        assert_eq!(per_row, 5);
+        assert!(5 * (th * 29 / 15 + 24) <= w, "five cards fit across the screen");
+        assert_eq!(super::alttab_layout(12, w), (5, th));                  // more than 5: rows of 5, same size
+        assert_eq!(super::alttab_layout(5, 200).1, 80);                    // tiny screens: pictures stay readable
     }
 }
