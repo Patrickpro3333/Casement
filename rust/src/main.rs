@@ -130,7 +130,7 @@ impl Qs {
         q.refresh_brightness();
         flyout::watch_pulse();
         glib::timeout_add_seconds_local_once(3, || { fix_tray_order(); });
-        glib::timeout_add_seconds_local(30, || { fix_tray_order(); glib::ControlFlow::Continue });
+        glib::timeout_add_seconds_local(30, || { fix_tray_order(); sys::trim(); glib::ControlFlow::Continue });
     }
 
     pub fn dispatch(&self, args: &[String]) {
@@ -246,6 +246,7 @@ fn fix_tray_order() {
 }
 
 fn main() -> glib::ExitCode {
+    sys::tune_malloc();
     let app = gtk::Application::new(Some(APP_ID), gio::ApplicationFlags::HANDLES_COMMAND_LINE);
     app.connect_startup(Qs::startup);
     app.connect_command_line(|_, cl| {
