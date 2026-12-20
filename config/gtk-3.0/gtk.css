@@ -64,9 +64,10 @@
 #launcher-32 button:hover, #launcher-22 button:hover, #launcher-31 button:hover { background-color: rgba(255, 255, 255, 0.06); }
 #launcher-32 button:active, #launcher-22 button:active, #launcher-31 button:active { background-color: rgba(255, 255, 255, 0.03); }
 
-/* Show desktop (far right): Windows 11 draws nothing here, only a "Show desktop" tooltip */
-#clock-30 button { min-width: 0; padding: 0; margin: 0; border: none; box-shadow: none; background-image: none; background-color: transparent; }
-#clock-30 button:hover, #clock-30 button:active { background-color: transparent; }
+/* Show desktop (far right): Windows 11 draws nothing here; after a moment of hovering a thin line appears with the tooltip */
+#clock-30 button { min-width: 0; padding: 0; margin: 10px 0; border: none; border-left: 1px solid transparent;
+  box-shadow: none; background-image: none; background-color: transparent; border-radius: 0; }
+#clock-30 button:hover { border-left-color: rgba(255, 255, 255, 0.55); transition: border-color 150ms linear 700ms; }
 
 /* battery & brightness button (Generic Monitor): square, subtle hover like the tray */
 #genmon-33 button { border-radius: 4px; padding: 0 4px; margin: 4px 0; border: none; box-shadow: none; background-image: none; background-color: transparent; }
