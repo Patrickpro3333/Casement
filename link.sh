@@ -23,7 +23,7 @@ targets() {   # repo file <tab> where it is installed
              phone-sudo/*.sh phone-sudo/*.conf power-mode/* ram/* sounds/*; do
         printf '%s\t%s\n' "$f" "$S/$f"
     done
-    for f in config/pill-*.svg config/stack-*.svg; do printf '%s\t%s\n' "$f" "$S/${f#config/}"; done
+    for f in config/pill-*.svg; do printf '%s\t%s\n' "$f" "$S/${f#config/}"; done
     for f in config/icons/*.svg config/icons/Casement-Fluent/index.theme config/icons/Casement-Fluent/LICENSE \
              config/icons/Casement-Fluent/symbolic/*.svg; do
         printf '%s\t%s\n' "$f" "$HOME/.local/share/icons/${f#config/icons/}"
