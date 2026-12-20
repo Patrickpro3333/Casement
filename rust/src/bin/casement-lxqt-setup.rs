@@ -144,7 +144,7 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     // LXQt's own apps: Win11 icons, Selawik, and a dark palette with the Windows accent
     let p = cfg.join("lxqt/lxqt.conf");
     let mut c = Ini::read(&p);
-    c.put("General", &[("icon_theme", "Win11-dark")]);
+    c.put("General", &[("icon_theme", "Casement-Fluent")]);
     c.put("Qt", &[("style", "Fusion"), ("font", "\"Selawik,10,-1,5,50,0,0,0,0,0\"")]);
     c.put("Palette", &[("window_color", "#202020"), ("base_color", "#2b2b2b"), ("text_color", "#ffffff"),
         ("window_text_color", "#ffffff"), ("highlight_color", ACCENT), ("highlighted_text_color", "#000000"),
@@ -154,7 +154,7 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     // GTK apps (no XFCE settings service runs inside LXQt)
     let p = cfg.join("gtk-3.0/settings.ini");
     let mut c = Ini::read(&p);
-    c.put("Settings", &[("gtk-theme-name", "Fluent-round-Dark"), ("gtk-icon-theme-name", "Win11-dark"),
+    c.put("Settings", &[("gtk-theme-name", "Fluent-round-Dark"), ("gtk-icon-theme-name", "Casement-Fluent"),
         ("gtk-font-name", "Selawik 10"), ("gtk-cursor-theme-name", "We10XOS-cursors"), ("gtk-cursor-theme-size", "30"),
         ("gtk-application-prefer-dark-theme", "1"), ("gtk-decoration-layout", "icon,menu:minimize,maximize,close")]);
     c.save(&p)?;
