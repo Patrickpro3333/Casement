@@ -34,7 +34,7 @@ fn main() {
     }
 
     // look: Fluent dark, Win11 icons, We10XOS cursor (it has 24, 30, 36 and 48 px), Selawik
-    for (p, t, v) in [("/Net/ThemeName", "string", "Fluent-round-Dark"), ("/Net/IconThemeName", "string", "Win11-dark"),
+    for (p, t, v) in [("/Net/ThemeName", "string", "Fluent-round-Dark"), ("/Net/IconThemeName", "string", "Casement-Fluent"),
                       ("/Gtk/CursorThemeName", "string", "We10XOS-cursors"), ("/Gtk/CursorThemeSize", "int", "30"),
                       ("/Gtk/FontName", "string", "Selawik 10"), ("/Gtk/DecorationLayout", "string", "icon,menu:minimize,maximize,close"),
                       ("/Xft/HintStyle", "string", "hintslight"), ("/Xft/RGBA", "string", "rgb")] {

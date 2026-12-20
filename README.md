@@ -251,6 +251,7 @@ You don't need to install any of this yourself; it's listed so you know what's a
 The look also uses these, which are not included (get them from their authors):
 - the **Fluent** GTK theme (vinceliuice);
 - the **Win11** icon theme (yeyushengfan258);
+- Microsoft's **Fluent System Icons** (MIT license): the volume, search, power and other interface icons. They are included in `config/icons/Casement-Fluent/`, with their license;
 - the **We10XOS** cursors;
 - the **Selawik** font (open source, SIL OFL), copied into `lightdm-theme/win11/fonts/` for the sign-in screen.
 

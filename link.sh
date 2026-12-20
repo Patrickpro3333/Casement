@@ -24,7 +24,10 @@ targets() {   # repo file <tab> where it is installed
         printf '%s\t%s\n' "$f" "$S/$f"
     done
     for f in config/pill-*.svg; do printf '%s\t%s\n' "$f" "$S/${f#config/}"; done
-    for f in config/icons/*.svg; do printf '%s\t%s\n' "$f" "$HOME/.local/share/icons/${f#config/icons/}"; done
+    for f in config/icons/*.svg config/icons/Casement-Fluent/index.theme config/icons/Casement-Fluent/LICENSE \
+             config/icons/Casement-Fluent/symbolic/*.svg; do
+        printf '%s\t%s\n' "$f" "$HOME/.local/share/icons/${f#config/icons/}"
+    done
     for f in phone-sudo/*.service phone-sudo/*.socket; do printf '%s\t%s\n' "$f" "$HOME/.config/systemd/user/${f#phone-sudo/}"; done
     for f in autostart/*.desktop; do printf '%s\t%s\n' "$f" "$HOME/.config/autostart/${f#autostart/}"; done
     printf '%s\t%s\n' config/gtk-3.0/gtk.css "$HOME/.config/gtk-3.0/gtk.css"
