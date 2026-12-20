@@ -19,6 +19,16 @@ fn trim(log: &std::path::Path) {
     }
 }
 
+/// How the app ended, for the log. A crash has no exit code: name its signal (11 = segfault), so a crash isn't
+/// logged as "exited with 1" (which hid the Exec-less-launcher crash).
+fn how(status: Option<std::process::ExitStatus>) -> String {
+    use std::os::unix::process::ExitStatusExt;
+    match status {
+        Some(s) => s.signal().map_or_else(|| format!("exited with {}", s.code().unwrap_or(1)), |sig| format!("crashed (signal {sig})")),
+        None => "couldn't be started".into(),
+    }
+}
+
 fn main() {
     let home = shell::home();
     let app = home.join(".local/bin/win11-quick-settings");
@@ -33,12 +43,13 @@ fn main() {
         let out = OpenOptions::new().create(true).append(true).open(&log);
         let mut cmd = Command::new(&app);
         if let Ok(f) = out { if let Ok(f2) = f.try_clone() { cmd.stdout(f).stderr(f2); } }
-        let code = cmd.status().ok().and_then(|s| s.code()).unwrap_or(1);
+        let status = cmd.status().ok();
+        let code = status.and_then(|s| s.code()).unwrap_or(1);
         if !shell::session_alive() { return; } // signed out: the app ended with the session
         if code != 0 {
             if let Ok(mut f) = OpenOptions::new().append(true).open(&log) {
                 let when = shell::output("date", &["-Is"]);
-                let _ = writeln!(f, "{} win11-quick-settings exited with {code}; restarting", when.trim());
+                let _ = writeln!(f, "{} win11-quick-settings {}; restarting", when.trim(), how(status));
             }
         }
         trim(&log);
@@ -49,5 +60,17 @@ fn main() {
             fails = 0;
         }
         std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::ExitStatus;
+    #[test]
+    fn crashes_are_named() {
+        assert_eq!(super::how(Some(ExitStatus::from_raw(11))), "crashed (signal 11)"); // killed by SIGSEGV
+        assert_eq!(super::how(Some(ExitStatus::from_raw(1 << 8))), "exited with 1");
+        assert_eq!(super::how(None), "couldn't be started");
     }
 }
