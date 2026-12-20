@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 // everything this changes, relative to ~/.config; MADE is created here and removed by --undo
-const FILES: [&str; 6] = ["lxqt/session.conf", "lxqt/lxqt.conf", "lxqt/globalkeyshortcuts.conf",
-                          "pcmanfm-qt/lxqt/settings.conf", "gtk-3.0/settings.ini", "autostart/lxqt-panel.desktop"];
+const FILES: [&str; 7] = ["lxqt/session.conf", "lxqt/lxqt.conf", "lxqt/globalkeyshortcuts.conf",
+                          "pcmanfm-qt/lxqt/settings.conf", "gtk-3.0/settings.ini", "autostart/lxqt-panel.desktop",
+                          "autostart/lxqt-clip-autostart.desktop"];
 const MADE: [&str; 1] = ["autostart/casement-taskbar.desktop"];
 const ACCENT: &str = "#4cc2ff"; // Windows 11 dark-mode accent
 
@@ -171,12 +172,14 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     shortcuts(&mut c, &bin.join("win11").to_string_lossy(), &bin.to_string_lossy());
     c.save(&p)?;
 
-    // taskbar: LXQt's panel off, Casement's on (inside LXQt only)
-    let dst = cfg.join("autostart/lxqt-panel.desktop");
-    fs::create_dir_all(dst.parent().unwrap())?;
-    let text = fs::read_to_string("/etc/xdg/autostart/lxqt-panel.desktop")
-        .unwrap_or_else(|_| "[Desktop Entry]\nType=Application\nName=LXQt Panel\nExec=lxqt-panel\n".into());
-    fs::write(&dst, text.trim_end_matches('\n').replace("\nHidden=true", "") + "\nHidden=true\n")?;
+    // taskbar: LXQt's panel off, Casement's on (inside LXQt only). Its clipboard manager goes too: it adds a second
+    // clipboard icon to the tray, and Casement has its own history (Win+V)
+    fs::create_dir_all(cfg.join("autostart"))?;
+    for (name, fallback) in [("lxqt-panel", "LXQt Panel\nExec=lxqt-panel"), ("lxqt-clip-autostart", "lxqt-clip\nExec=lxqt-clip")] {
+        let text = fs::read_to_string(format!("/etc/xdg/autostart/{name}.desktop"))
+            .unwrap_or_else(|_| format!("[Desktop Entry]\nType=Application\nName={fallback}\n"));
+        fs::write(cfg.join(format!("autostart/{name}.desktop")), text.trim_end_matches('\n').replace("\nHidden=true", "") + "\nHidden=true\n")?;
+    }
     fs::write(cfg.join("autostart/casement-taskbar.desktop"),
               "[Desktop Entry]\nType=Application\nName=Casement taskbar\nExec=xfce4-panel\nOnlyShowIn=LXQt;\n")?;
     println!("LXQt set up for Casement: sign out and back in to LXQt.");
