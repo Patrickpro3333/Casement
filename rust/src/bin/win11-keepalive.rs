@@ -24,7 +24,11 @@ fn trim(log: &std::path::Path) {
 fn how(status: Option<std::process::ExitStatus>) -> String {
     use std::os::unix::process::ExitStatusExt;
     match status {
-        Some(s) => s.signal().map_or_else(|| format!("exited with {}", s.code().unwrap_or(1)), |sig| format!("crashed (signal {sig})")),
+        Some(s) => match s.signal() {
+            None => format!("exited with {}", s.code().unwrap_or(1)),
+            Some(sig @ (1 | 2 | 9 | 15)) => format!("was stopped (signal {sig})"), // hang-up, Ctrl+C, kill, terminate
+            Some(sig) => format!("crashed (signal {sig})"),
+        },
         None => "couldn't be started".into(),
     }
 }
@@ -71,6 +75,7 @@ mod tests {
     fn crashes_are_named() {
         assert_eq!(super::how(Some(ExitStatus::from_raw(11))), "crashed (signal 11)"); // killed by SIGSEGV
         assert_eq!(super::how(Some(ExitStatus::from_raw(1 << 8))), "exited with 1");
+        assert_eq!(super::how(Some(ExitStatus::from_raw(15))), "was stopped (signal 15)"); // killed with SIGTERM
         assert_eq!(super::how(None), "couldn't be started");
     }
 }
