@@ -225,6 +225,12 @@ impl Qs {
 
 /// Keep the Windows order (network, then volume) in the XFCE tray, the network icon right before the volume one. nm-applet renames its tray entry
 /// when the signal changes, and a new name is appended after ours, so move network entries back in front.
+/// nm-applet's tray titles per state: "Wi-Fi network connection …", "Wired network …", "No network connection", "Networking disabled", and "Wireless …"/"Mobile broadband …" on older versions.
+fn is_network_name(name: &str) -> bool {
+    let l = name.to_lowercase();
+    ["wi-fi", "wifi", "wireless", "wired", "ethernet", "network", "no network", "mobile", "broadband", "vpn"].iter().any(|p| l.starts_with(p))
+}
+
 fn fix_tray_order() {
     let listing = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-lv"]);
     let Some(prop) = listing.lines().find_map(|l| {
@@ -235,10 +241,7 @@ fn fix_tray_order() {
     let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &prop]);
     let items: Vec<&str> = out.lines().skip(2).filter(|l| !l.trim().is_empty()).collect();
     if !items.contains(&"win11-quick-settings") { return; }
-    let is_net = |i: &&str| {
-        let l = i.to_lowercase();
-        ["wi-fi", "wired", "ethernet", "network", "no network", "vpn"].iter().any(|p| l.starts_with(p))
-    };
+    let is_net = |i: &&str| is_network_name(i);
     let net: Vec<&str> = items.iter().copied().filter(is_net).collect();
     let rest: Vec<&str> = items.iter().copied().filter(|i| !is_net(i)).collect();
     // right in front of the volume icon, as in Windows (the old "win11-quick-settings" name stays in the list after the rename)
@@ -261,4 +264,18 @@ fn main() -> glib::ExitCode {
         0
     });
     app.run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_network_name;
+
+    #[test]
+    fn network_tray_titles_are_recognised() {
+        for n in ["Wi-Fi network connection 'Home'", "Wired network connection", "No network connection", "Networking disabled",
+                  "Wireless network connection", "Mobile broadband connection", "VPN connection"] {
+            assert!(is_network_name(n), "{n}");
+        }
+        for n in ["volume", "clipboard", "win11-quick-settings", "Bluetooth"] { assert!(!is_network_name(n), "{n}"); }
+    }
 }
