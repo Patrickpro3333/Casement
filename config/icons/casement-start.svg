@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <!-- Casement's own Start logo: four flat panes in Windows 11's blue, the top right one swung open like a casement window -->
+  <!-- Start button: the Windows 11 logo, four flat squares in one blue gradient -->
   <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="44" y2="44"><stop offset="0" stop-color="#4cc2ff"/><stop offset="1" stop-color="#0078d4"/></linearGradient></defs>
   <g fill="url(#g)">
     <rect x="4" y="4" width="19" height="19"/>
+    <rect x="25" y="4" width="19" height="19"/>
     <rect x="4" y="25" width="19" height="19"/>
     <rect x="25" y="25" width="19" height="19"/>
   </g>
-  <path d="M44 4 L33 1.5 V25.5 L44 23 Z" fill="#9be3ff"/>
 </svg>
