@@ -27,7 +27,7 @@ struct Signout { win: gtk::Window, list: gtk::Box, cancel: gtk::Button, corner: 
                  status: gtk::Box, status_label: gtk::Label }
 pub struct Card { pub button: gtk::Button, live: Option<(Window, gtk::Image, i32, i32)> }
 struct AltTab { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
-                grab_tries: Cell<u32>, live_next: Cell<usize> }
+                grab_tries: Cell<u32>, live_next: Cell<usize>, scroll: gtk::ScrolledWindow }
 struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, index: Cell<usize> }
 
 const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels
@@ -398,23 +398,29 @@ impl Qs {
         });
         let d = gdk::Display::default().unwrap();
         let mon_w = d.primary_monitor().or_else(|| d.monitor(0)).map_or(1280, |m| m.geometry().width());
-        let per_line = (wins.len() as i32).min((mon_w as f64 * 0.86) as i32 / (AT_THUMB_H * 29 / 15 + 40)).max(1);
-        let fl = flow(per_line as u32);
-        fl.set_homogeneous(false);
+        // every window its own card, side by side in one row: never grouped, never wrapped onto a second row; a row
+        // wider than the screen scrolls sideways, keeping the selected card in view (alttab_set)
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let cards: Vec<Card> = wins.iter().enumerate().map(|(i, w)| {
             let c = self.alttab_card(w, AT_THUMB_H);
             c.button.connect_clicked(move |_| { let q = qs(); q.alttab_set(i); q.alttab_commit(); });
-            fl.add(&c.button);
+            row.pack_start(&c.button, false, false, 0);
             c
         }).collect();
-        unfocus_children(&fl);
+        let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+        scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
+        scroll.set_propagate_natural_width(true);
+        scroll.set_propagate_natural_height(true);
+        scroll.set_max_content_width((mon_w as f64 * 0.92) as i32 - 30);
+        scroll.add(&row);
         let panel = css(gtk::Box::new(gtk::Orientation::Horizontal, 0), &["at-panel"]);
-        panel.add(&fl);
+        panel.add(&scroll);
         win.add(&panel);
         set_selected(&cards, index);
         win.show_all();
         *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
-                                                     grab_tries: Cell::new(0), live_next: Cell::new(0) });
+                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), scroll });
+        glib::idle_add_local_once(move || qs().alttab_set(index)); // once laid out: scroll the selected card into view
         glib::timeout_add_local(Duration::from_millis(15), || qs().alttab_grab());
         let w = win.clone();
         glib::timeout_add_local(Duration::from_millis(50), move || qs().alttab_live(&w));
@@ -446,7 +452,14 @@ impl Qs {
     }
 
     fn alttab_set(&self, i: usize) {
-        if let Some(a) = self.wn.alttab.borrow().as_ref() { a.index.set(i); set_selected(&a.cards, i); }
+        if let Some(a) = self.wn.alttab.borrow().as_ref() {
+            a.index.set(i);
+            set_selected(&a.cards, i);
+            // the row scrolls sideways when wider than the screen: keep the selected card in view
+            let (adj, card) = (a.scroll.hadjustment(), a.cards[i].button.allocation());
+            let (x, w, page) = (card.x() as f64, card.width() as f64, adj.page_size());
+            if x < adj.value() { adj.set_value(x) } else if x + w > adj.value() + page { adj.set_value(x + w - page) }
+        }
     }
 
     fn alttab_move(&self, step: i32) {
