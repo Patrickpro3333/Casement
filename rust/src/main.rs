@@ -165,6 +165,7 @@ impl Qs {
             ["--screenshot", ..] => self.full_screenshot(),
             ["--quicklink", ..] => self.show_quicklink(),
             ["--start", ..] => self.toggle_start(),
+            ["--search", ..] => self.toggle_search(),
             ["--clipboard", ..] => self.toggle_clipboard(),
             ["--tray-overflow", rest @ ..] => self.toggle_overflow(&rest[..rest.len().min(4)]),
             [] => {}

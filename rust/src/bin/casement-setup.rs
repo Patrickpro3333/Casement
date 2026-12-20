@@ -62,7 +62,7 @@ fn main() {
     }
     let win11 = |args: &str| format!("{bin}/win11 {args}");
     for (key, cmd) in [
-        ("Super_L", win11("--start")), ("<Super>s", win11("--start")), ("<Super>q", win11("--start")),
+        ("Super_L", win11("--start")), ("<Super>s", win11("--search")), ("<Super>q", win11("--start")),
         ("<Alt>F1", win11("--start")), ("<Alt>Tab", win11("--alttab")), ("<Alt><Shift>Tab", win11("--alttab --reverse")),
         ("<Super>Tab", win11("--taskview")), ("<Super>a", win11("--toggle")), ("<Super>v", win11("--clipboard")),
         ("<Super>x", win11("--quicklink")), ("<Super>Left", win11("--snap left")), ("<Super>Right", win11("--snap right")),
