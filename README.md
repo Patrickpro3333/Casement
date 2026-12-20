@@ -10,7 +10,7 @@ choice on the sign-in screen, and you can remove it any time.
 
 [![Casement trailer: Start menu, search, Alt+Tab, snapping, quick settings and Task View. Click for the full video.](docs/trailer.gif)](docs/trailer.mp4)
 
-*Click the preview to watch the trailer (42 seconds).*
+*Click the preview to watch the trailer with sound (42 seconds).*
 
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
