@@ -14,7 +14,8 @@ choice on the sign-in screen, and you can remove it any time.
 [Casement website](https://patrickpro3333.github.io/Casement/), next to the install command.*
 
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
-> Microsoft code, images or sounds; the wallpaper and the sound effect are original.
+> Microsoft code or sounds; the wallpaper and the sound effect are original. It does include two open-source
+> Microsoft projects, each with its license: the Fluent System Icons (MIT) and the Selawik font (SIL OFL).
 
 ## Quick start
 
@@ -253,7 +254,7 @@ You don't need to install any of this yourself; it's listed so you know what's a
 | `upower`, `power-profiles-daemon` | battery panel and power modes |
 | `tmux`, `tailscale` | phone-sudo only |
 
-The look also uses these, which are not included (get them from their authors):
+The look also uses these. The install downloads them from their authors, except the two marked as included:
 - the **Fluent** GTK theme (vinceliuice);
 - the **Win11** icon theme (yeyushengfan258);
 - Microsoft's **Fluent System Icons** (MIT license): the volume, search, power and other interface icons. They are included in `config/icons/Casement-Fluent/`, with their license;
