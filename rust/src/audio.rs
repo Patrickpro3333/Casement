@@ -125,7 +125,6 @@ fn write_tick_wav(path: &str) -> std::io::Result<()> {
 extern "C" {
     fn ca_context_create(c: *mut *mut c_void) -> c_int;
     fn ca_context_destroy(c: *mut c_void) -> c_int;
-    fn ca_context_cancel(c: *mut c_void, id: u32) -> c_int;
     fn ca_context_cache_full(c: *mut c_void, p: *mut c_void) -> c_int;
     fn ca_context_play_full(c: *mut c_void, id: u32, p: *mut c_void, cb: *mut c_void, data: *mut c_void) -> c_int;
     fn ca_proplist_create(p: *mut *mut c_void) -> c_int;
@@ -133,12 +132,14 @@ extern "C" {
 }
 
 /// Plays the tick through libcanberra: the sample stays loaded in the sound server, so it starts
-/// at once; a new tick cuts off the previous one; while the volume moves fast it ticks at most every
-/// GAP, plus one last tick at the level it stops on.
+/// at once; ticks overlap rather than cut each other off, because each new one needs up to ~75 ms
+/// to start while the volume changes, so cutting lost the ones in between; it ticks at most every
+/// GAP, plus one last tick at the level it stops on. GAP is under the ~80 ms between the fastest taps, so
+/// every tap ticks at once; a held key (a press every 50 ms) ticks every GAP instead of buzzing.
 struct Tick { ctx: Cell<Option<*mut c_void>>, props: Cell<*mut c_void>, opened: Cell<bool>,
               last: Cell<Option<std::time::Instant>>, trailing: Cell<bool> }
 
-const GAP: std::time::Duration = std::time::Duration::from_millis(120);
+const GAP: std::time::Duration = std::time::Duration::from_millis(60);
 
 thread_local! { static TICK: Tick = Tick { ctx: Cell::new(None), props: Cell::new(std::ptr::null_mut()), opened: Cell::new(false),
                                              last: Cell::new(None), trailing: Cell::new(false) }; }
@@ -173,7 +174,6 @@ impl Tick {
         for _ in 0..2 { // if the sound server restarted, reconnect once and try again
             let Some(ctx) = self.open() else { break };
             unsafe {
-                ca_context_cancel(ctx, 1);
                 if ca_context_play_full(ctx, 1, self.props.get(), std::ptr::null_mut(), std::ptr::null_mut()) == 0 { break; }
                 ca_context_destroy(ctx);
             }
