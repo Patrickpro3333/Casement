@@ -377,7 +377,10 @@
     });
     const cur = list.find((s) => s.key === now);
     $("desk").title = "Desktop: " + (cur ? cur.name || cur.key : now);
-    $("desk").style.display = list.length > 1 ? "" : "none";
+    // a user who is already signed in goes back to their running desktop (the lock screen): nothing to pick
+    const pick = list.length > 1 && !(user && user.logged_in);
+    $("desk").style.display = pick ? "" : "none";
+    if (!pick) menu.classList.remove("show");
   }
 
   function buildPowerMenu() {
