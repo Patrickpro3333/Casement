@@ -21,6 +21,14 @@ fn arr(prop: &str, ty: &str, values: &[&str]) {
     if !shell::ok("xfconf-query", &a) { shell::die(&format!("xfce-win11-panel: could not set {prop}"), 1); }
 }
 
+/// The region's short date and time, as Windows shows them on the taskbar, from its `locale d_fmt` and `t_fmt`:
+/// its date with a 4-digit year (12/21/2026, 21.12.2026, 21/12/2026), its time without seconds, 12-hour where it uses AM/PM.
+fn clock_formats(d_fmt: &str, t_fmt: &str) -> (String, &'static str) {
+    let date = if d_fmt.trim().is_empty() { "%x".into() } else { d_fmt.trim().replace("%y", "%Y") };
+    let twelve = ["%r", "%I", "%l", "%p", "%P"].iter().any(|s| t_fmt.contains(s));
+    (date, if twelve { "%-I:%M %p" } else { "%H:%M" })
+}
+
 fn write(path: &Path, text: &str) {
     if let Err(e) = fs::create_dir_all(path.parent().unwrap()).and_then(|_| fs::write(path, text)) {
         shell::die(&format!("{}: {e}", path.display()), 1);
@@ -153,8 +161,9 @@ fn main() {
     q("/plugins/plugin-27", "string", "clock");
     q("/plugins/plugin-27/mode", "uint", "2");
     q("/plugins/plugin-27/digital-layout", "uint", "1");
-    q("/plugins/plugin-27/digital-time-format", "string", "%H:%M");
-    q("/plugins/plugin-27/digital-date-format", "string", "%d.%m.%Y");
+    let (date, time) = clock_formats(&shell::output("locale", &["d_fmt"]), &shell::output("locale", &["t_fmt"]));
+    q("/plugins/plugin-27/digital-time-format", "string", time);
+    q("/plugins/plugin-27/digital-date-format", "string", &date);
     q("/plugins/plugin-27/tooltip-format", "string", "%A, %d %B %Y");
     q("/plugins/plugin-27/digital-time-font", "string", "Selawik 11");
     q("/plugins/plugin-27/digital-date-font", "string", "Selawik 11");
@@ -186,6 +195,14 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clock_follows_the_region() {
+        use super::clock_formats as f;
+        assert_eq!(f("%m/%d/%Y\n", "%r\n"), ("%m/%d/%Y".into(), "%-I:%M %p")); // en_US: 12/21/2026, 2:05 PM
+        assert_eq!(f("%d.%m.%Y", "%T"), ("%d.%m.%Y".into(), "%H:%M")); // ro_RO, de_DE: 21.12.2026, 14:05
+        assert_eq!(f("%d/%m/%y", "%T"), ("%d/%m/%Y".into(), "%H:%M")); // en_GB: 21/12/2026, not 21/12/26
+        assert_eq!(f("", ""), ("%x".into(), "%H:%M")); // no locale command
+    }
     #[test]
     fn tray_lists_survive_a_rebuild() {
         let listing = "/plugins/plugin-20   separator\n/plugins/plugin-31   systray\n/plugins/plugin-31/icon-size   24\n";
