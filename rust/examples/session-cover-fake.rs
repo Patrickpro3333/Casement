@@ -1,6 +1,7 @@
 //! Test helper for session-cover on a nested X server: plays the greeter and the desktop, and checks the cover's
 //! behaviour. Used by tests/session-cover.sh.
 //!   greeter | window | desktop DRAW BURN | managed-desktop   play that part until killed
+//!   wm NAME                                                  a window manager that announces itself as NAME
 //!   top | count | screen                                     print what is on screen
 use std::ffi::CString;
 use std::os::raw::{c_int, c_uchar, c_ulong};
@@ -124,6 +125,18 @@ fn main() {
                 x.typed(w, kind);
                 x.map(w);
             }
+            forever()
+        }
+        "wm" => { // only announces itself (EWMH), like openbox or kwin would; manages and draws nothing
+            let w = x.window(0, 0, 1, 1, 0);
+            x.set(w, "_NET_SUPPORTING_WM_CHECK", xlib::XA_WINDOW, &[w]);
+            let name = args.get(1).map_or("Openbox", String::as_str);
+            unsafe {
+                xlib::XChangeProperty(d, w, x.atom("_NET_WM_NAME"), x.atom("UTF8_STRING"), 8, xlib::PropModeReplace,
+                                      name.as_ptr(), name.len() as c_int);
+            }
+            x.set(x.root, "_NET_SUPPORTING_WM_CHECK", xlib::XA_WINDOW, &[w]);
+            unsafe { xlib::XSync(d, 0) };
             forever()
         }
         other => { eprintln!("unknown command: {other}"); std::process::exit(2); }
