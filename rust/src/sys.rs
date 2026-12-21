@@ -98,14 +98,18 @@ pub fn tune_malloc() {
 
 /// Asks RealtimeKit (the service PipeWire uses too) to run this app's threads at nice -10, so the Start menu, tray and
 /// volume keys stay quick while every core is busy (a big compile): at nice 0 the volume tick came up to 0.3 s late.
-/// No password; nothing happens where RealtimeKit isn't running. Threads started later need another call.
+/// No password; nothing happens where RealtimeKit isn't running. Threads started later need another call, which asks
+/// only for the new ones. RealtimeKit takes ~30 ms a thread, so the app doesn't wait for its answers: waiting held up the
+/// first volume key press by 0.45 s.
 pub fn boost_priority() {
     use gtk::{gio, prelude::*};
+    thread_local! { static ASKED: std::cell::RefCell<std::collections::HashSet<u64>> = Default::default(); }
     let Ok(bus) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) else { return };
     let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return };
     for tid in tasks.flatten().filter_map(|t| t.file_name().to_string_lossy().parse::<u64>().ok()) {
-        let _ = bus.call_sync(Some("org.freedesktop.RealtimeKit1"), "/org/freedesktop/RealtimeKit1", "org.freedesktop.RealtimeKit1",
-                              "MakeThreadHighPriority", Some(&(tid, -10i32).to_variant()), None, gio::DBusCallFlags::NONE,
-                              1000, gio::Cancellable::NONE);
+        if !ASKED.with_borrow_mut(|a| a.insert(tid)) { continue; }
+        bus.call(Some("org.freedesktop.RealtimeKit1"), "/org/freedesktop/RealtimeKit1", "org.freedesktop.RealtimeKit1",
+                 "MakeThreadHighPriority", Some(&(tid, -10i32).to_variant()), None, gio::DBusCallFlags::NONE,
+                 1000, gio::Cancellable::NONE, |_| {});
     }
 }
