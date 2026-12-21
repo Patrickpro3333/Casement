@@ -737,7 +737,6 @@ fn sm_page(title: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
     page
 }
 
-/// Your picture, else Casement's neutral one (icon themes may draw a distro logo instead), in a rounded square.
 /// Your account picture, unless it is still the one every new account gets from the distro (Debian's and Ubuntu's
 /// desktop-base put their logo in /etc/skel/.face): then Casement's neutral picture, as Windows shows.
 fn own_face(face: &str, skel: &str) -> bool {
@@ -748,6 +747,7 @@ fn own_face(face: &str, skel: &str) -> bool {
     }
 }
 
+/// Your picture, else Casement's neutral one (icon themes may draw a distro logo instead), in a circle as Windows shows it.
 fn sm_avatar(size: i32) -> gtk::DrawingArea {
     let face = sys::home(".face");
     let pics = [face.clone(), sys::home(".local/share/xfce-win11/lightdm-theme/win11/avatar.svg")];
@@ -758,13 +758,7 @@ fn sm_avatar(size: i32) -> gtk::DrawingArea {
     area.set_size_request(size, size);
     area.connect_draw(move |_, cr| {
         let s = size as f64;
-        let r = s * 0.25; // rounded square, like Windows 11's other shapes
-        cr.new_sub_path();
-        cr.arc(s - r, r, r, -std::f64::consts::FRAC_PI_2, 0.0);
-        cr.arc(s - r, s - r, r, 0.0, std::f64::consts::FRAC_PI_2);
-        cr.arc(r, s - r, r, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
-        cr.arc(r, r, r, std::f64::consts::PI, 1.5 * std::f64::consts::PI);
-        cr.close_path();
+        cr.arc(s / 2.0, s / 2.0, s / 2.0, 0.0, 2.0 * std::f64::consts::PI);
         cr.clip();
         if let Some(p) = &pix {
             cr.set_source_pixbuf(p, 0.0, 0.0);
