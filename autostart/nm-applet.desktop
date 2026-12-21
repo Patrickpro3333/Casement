@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Network
+Comment=Network icon in the taskbar tray (Wi-Fi, Ethernet)
+# named like the system's entry so it replaces it. Ubuntu's nm-applet defaults to a StatusNotifier icon, which the tray
+# can't put next to the volume icon; --no-indicator makes it a legacy one there. Other builds lack the option: plain run.
+Exec=sh -c "nm-applet --no-indicator || exec nm-applet"
+TryExec=nm-applet
+NotShowIn=KDE;GNOME;
+NoDisplay=true

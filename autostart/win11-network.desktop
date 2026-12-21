@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Network
-Comment=Network icon in the taskbar tray (Wi-Fi, Ethernet)
-Exec=nm-applet
-TryExec=nm-applet
-NoDisplay=true
