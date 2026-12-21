@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casement: the Windows 11 look for Linux</title>
+<meta name="description" content="Casement gives your Linux computer the Windows 11 taskbar, Start menu, quick settings, Alt+Tab and Task View. Install it with one command.">
+<meta name="color-scheme" content="dark">
+<style>
+/* Direction: DESIGN.md in the repository root. */
+@font-face { font-family: "Selawik"; font-weight: 400; font-display: swap; src: url("fonts/selawk.ttf") format("truetype"); }
+@font-face { font-family: "Selawik"; font-weight: 600; font-display: swap; src: url("fonts/selawksb.ttf") format("truetype"); }
+
+:root {
+  --base: #0b1220;
+  --raised: #121b2e;
+  --well: #070c18;
+  --text: #eef3fa;
+  --soft: #b4c2d8;
+  --accent: #4cc2ff;
+  --line: #26324a;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: 400 1.0625rem/1.6 "Selawik", "Segoe UI", system-ui, sans-serif;
+}
+a { color: var(--text); text-decoration-color: var(--soft); text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; text-decoration-color: var(--text); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+code { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 0.92em; }
+kbd {
+  font: inherit;
+  font-size: 0.9em;
+  white-space: nowrap;
+  padding: 0.05em 0.45em;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+.wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+
+/* The trailer's title-card backdrop, fading into the page colour so the sections below sit on plain navy. */
+.top {
+  background:
+    linear-gradient(180deg, rgb(11 18 32 / 0) 40%, var(--base) 88%),
+    url("bloom.webp") center 35% / cover no-repeat,
+    var(--base);
+}
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.5rem; }
+.name { font-weight: 600; font-size: 1.25rem; }
+.bar a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.hero { padding-top: clamp(2rem, 6vw, 5rem); }
+h1 {
+  margin: 0;
+  max-width: 15ch;
+  font-weight: 600;
+  font-size: clamp(2.25rem, 1.1rem + 4.4vw, 4.25rem);
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.lede { max-width: 40rem; margin: 1.25rem 0 0; color: var(--soft); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); }
+
+.install { margin-top: clamp(2rem, 4vw, 2.75rem); }
+.label { margin: 0 0 0.6rem; font-size: 1rem; font-weight: 600; }
+.cmd {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+/* Breaks only at the <wbr> after each "/" in the address; "anywhere" is the last resort on very narrow screens. */
+.cmd code { flex: 1; min-width: 0; padding-block: 0.4rem; font-size: 0.95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.copy {
+  flex: none;
+  min-width: 6.5rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--base);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy:hover { background: #7fd4ff; }
+.copy:active { background: #3aa9e0; }
+.copy:focus-visible { outline-color: var(--text); }
+.hint { margin: 0.75rem 0 0; color: var(--soft); font-size: 0.975rem; }
+.status { min-height: 1.6em; margin: 0.5rem 0 0; font-size: 0.975rem; }
+
+.trailer { padding-block: clamp(1.25rem, 3vw, 2rem) clamp(3rem, 7vw, 5rem); }
+/* One shadow on the page: the video sits on the wallpaper like a window on the desktop. */
+video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+}
+.under { margin: 0.75rem 0 0; color: var(--soft); font-size: 0.975rem; }
+
+.details { display: grid; gap: 2.75rem 4.5rem; padding-bottom: clamp(3rem, 7vw, 5.5rem); }
+.details > section { max-width: 44rem; }
+@media (min-width: 52rem) { .details { grid-template-columns: 7fr 5fr; } }
+h2 { margin: 0 0 1rem; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); font-weight: 600; line-height: 1.2; }
+h3 { margin: 2rem 0 0.5rem; font-size: 1.125rem; font-weight: 600; }
+.steps { margin: 0; padding-left: 1.5rem; }
+.steps li { padding: 0.85rem 0 0.85rem 0.5rem; border-top: 1px solid var(--line); }
+.steps li:last-child { border-bottom: 1px solid var(--line); }
+.steps li::marker { color: var(--soft); font-weight: 600; }
+.gets { margin: 0; padding-left: 1.25rem; }
+.gets li { margin-bottom: 0.6rem; padding-left: 0.25rem; }
+.gets li::marker { color: var(--soft); }
+.details p { margin: 1rem 0 0; }
+.soft { color: var(--soft); }
+
+.foot { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
+.foot p { margin: 0 0 0.6rem; max-width: 48rem; }
+
+@media (max-width: 36rem) {
+  .cmd { flex-direction: column; align-items: stretch; padding: 0.75rem; }
+  .cmd code { padding-block: 0; }
+  .copy { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <header class="wrap bar">
+    <span class="name">Casement</span>
+    <a href="https://github.com/Patrickpro3333/Casement">Source on GitHub</a>
+  </header>
+
+  <main>
+    <section class="wrap hero" aria-labelledby="title">
+      <h1 id="title">Make Linux look and work like Windows 11.</h1>
+      <p class="lede">Casement gives your Linux computer the Windows 11 taskbar, Start menu, quick settings, Alt+Tab and
+        Task View. Your own desktop stays as it is: Casement shows up as a choice on the sign-in screen, and you can
+        remove it any time.</p>
+
+      <div class="install">
+        <h2 class="label" id="install">Install it with one command</h2>
+        <div class="cmd">
+          <code id="cmd">curl -fsSL https://raw.githubusercontent.com/<wbr>Patrickpro3333/<wbr>Casement/<wbr>main/<wbr>install.sh | bash</code>
+          <button class="copy" id="copy" type="button" hidden>Copy</button>
+        </div>
+        <p class="hint">Open a terminal (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> on most systems), paste the line with
+          <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> and press <kbd>Enter</kbd>. Don't put <code>sudo</code> in front.
+          New to terminals? Follow the <a href="https://github.com/Patrickpro3333/Casement#install">step-by-step guide</a>.</p>
+        <p class="status" id="copy-status" role="status"></p>
+      </div>
+    </section>
+
+    <section class="wrap trailer" aria-label="Trailer">
+      <video controls preload="metadata" playsinline poster="poster.webp" width="1920" height="1200">
+        <source src="trailer.mp4" type="video/mp4">
+        <a href="trailer.mp4">Download the trailer (MP4, 3.1 MB)</a>
+      </video>
+      <p class="under">The trailer: 54 seconds, with narration and music. Not playing?
+        <a href="trailer.mp4" download>Download the MP4 (3.1 MB)</a>.</p>
+    </section>
+
+    <div class="wrap details">
+      <section aria-labelledby="after">
+        <h2 id="after">After you press Enter</h2>
+        <ol class="steps">
+          <li>If it asks for your password, type it and press <kbd>Enter</kbd>. Nothing shows while you type, not even
+            dots. That's normal.</li>
+          <li>It updates your system and installs what Casement needs. It asks no questions. Wait until it prints
+            <code>== Done</code>, usually after 5 to 15 minutes.</li>
+          <li>Sign out, then sign in again. Casement is already chosen for you. The first time, give it a few seconds
+            to finish setting up.</li>
+          <li>Press the <kbd>Windows</kbd> key. The Start menu opens.</li>
+        </ol>
+        <p class="soft">Got <code>curl: command not found</code>? Ubuntu, Linux Mint and Debian need one extra line
+          first. It's step 2 of the <a href="https://github.com/Patrickpro3333/Casement#install">guide</a>.</p>
+      </section>
+
+      <section aria-labelledby="gets">
+        <h2 id="gets">What you get</h2>
+        <ul class="gets">
+          <li>The Windows 11 look: dark theme, icons, cursor, font and wallpaper.</li>
+          <li>A taskbar with Start, Search, Task View, your apps, the tray, the clock and show desktop.</li>
+          <li>A Start menu with pinned apps, all apps, search and the apps you open most.</li>
+          <li>Quick settings for volume, brightness, battery and power mode.</li>
+          <li>Windows shortcuts: <kbd>Alt</kbd>+<kbd>Tab</kbd>, <kbd>Win</kbd>+<kbd>Tab</kbd>, <kbd>Win</kbd>+arrows to
+            snap, <kbd>Win</kbd>+<kbd>V</kbd> for clipboard history and
+            <a href="https://github.com/Patrickpro3333/Casement#keyboard-shortcuts">the rest</a>.</li>
+        </ul>
+        <p class="soft">Your old settings are saved first, and removing Casement puts them back.</p>
+
+        <h3>Works on</h3>
+        <p class="soft">Ubuntu, Kubuntu, Xubuntu, Lubuntu, Linux Mint, Pop!_OS, Debian, Fedora, Arch, CachyOS,
+          EndeavourOS and Manjaro. It's made and used every day on CachyOS with XFCE, and the installer is tested on
+          Arch and Ubuntu 24.04. On any other system the installer stops with a message and changes nothing.</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<footer class="wrap foot">
+  <p>Changed your mind? <a href="https://github.com/Patrickpro3333/Casement#update-or-remove">One line removes
+    Casement</a> and puts your old desktop settings back.</p>
+  <p>Casement is free software under the
+    <a href="https://github.com/Patrickpro3333/Casement/blob/main/LICENSE">GNU GPL, version 3 or later</a>. The text
+    is set in Selawik (<a href="fonts/OFL.txt">SIL Open Font License</a>).</p>
+  <p>Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation.</p>
+</footer>
+
+<script>
+(() => {
+  const button = document.getElementById("copy");
+  const line = document.getElementById("cmd");
+  const status = document.getElementById("copy-status");
+  let timer;
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(line.textContent);
+      button.textContent = "Copied";
+      status.textContent = "Copied. Now paste it into a terminal and press Enter.";
+    } catch {
+      // No clipboard access (old browser, or a page opened from a file): select the line instead.
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      status.textContent = "Your browser didn't let this page copy. The line is selected: press Ctrl+C.";
+    }
+    timer = setTimeout(() => { button.textContent = "Copy"; }, 2500);
+  });
+})();
+</script>
+</body>
+</html>
