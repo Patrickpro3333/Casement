@@ -2,14 +2,16 @@
 // opened in a normal browser with ?preview. The password "preview" succeeds.
 (function () {
   if (window.lightdm || !/[?&]preview\b/.test(location.search)) return;
-  const users = [{ username: "user", display_name: "User", image: "", session: "xfce", logged_in: false }];
+  const users = [{ username: "user", display_name: "User", image: "", session: "casement", logged_in: false }];
   if (/[?&]preview=2\b/.test(location.search)) {
     users.push({ username: "guest", display_name: "Guest", image: "", session: "xfce", logged_in: false });
   }
   const q = (k) => new RegExp("[?&]" + k + "\\b").test(location.search);
   let auths = 0;
   const ld = {
-    users, sessions: [{ key: "xfce", name: "Xfce Session" }], default_session: "xfce",
+    users, sessions: q("onesession") ? [{ key: "casement", name: "Casement" }]
+      : [{ key: "casement", name: "Casement" }, { key: "xfce", name: "Xfce Session" }, { key: "xfce-wayland", name: "Xfce (Wayland)" }],
+    default_session: "casement",
     select_user_hint: null, lock_hint: false, can_suspend: true, can_shutdown: true, can_restart: true,
     in_authentication: false, is_authenticated: false, authentication_user: null,
     authenticate(name) {

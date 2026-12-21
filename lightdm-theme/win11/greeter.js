@@ -38,6 +38,7 @@
   let retried = false;    // this attempt was already restarted once
   let waited = 0;         // ms spent waiting for the LightDM connection
   let gaveUp = false;     // reloads did not help; told the user, still watching
+  let chosen = null;      // desktop picked in the corner menu; null: the user's own
 
   // ---------- safety ----------
   function log(e) {
@@ -108,12 +109,14 @@
   function nameBoxShown() { return !!LD && needName(); }
 
   function showUser(u) {
+    if (!u || !user || u.username !== user.username) chosen = null;
     user = u;
     $("name").textContent = u ? (u.display_name || u.username) : "";
     setAvatar($("avatar"), u);
     $("uname").classList.toggle("show", nameBoxShown());
     document.querySelectorAll(".user").forEach((el) =>
       el.classList.toggle("current", !!u && el.dataset.username === u.username));
+    buildDeskMenu();
   }
 
   function buildUserList() {
@@ -179,9 +182,7 @@
     if (prop("is_authenticated", false)) {
       state = "busy";
       showForm("welcome");
-      const sessions = prop("sessions", []);
-      const s = (user && user.session) || prop("default_session", null) ||
-                (sessions[0] && sessions[0].key) || "xfce";
+      const s = sessionKey();
       setTimeout(safe(() => {
         const ok = typeof LD.start_session_sync === "function" ? call("start_session_sync", s)
                  : typeof LD.start_session === "function" ? call("start_session", s)
@@ -309,7 +310,7 @@
     if (state === "busy") return;
     cancelAuth();
     state = "lock";
-    closePowerMenu();
+    closeMenus();
     $("pw").value = "";
     updateGo();
     $("pw").blur();
@@ -334,6 +335,51 @@
     restart: '<svg viewBox="0 0 16 16" width="16" height="16"><path d="M13.3 8A5.3 5.3 0 1 1 11.6 4.1M12 1.8v2.6H9.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
+  // ---------- desktop menu ----------
+  function sessions() {
+    const list = prop("sessions", []);
+    return Array.isArray(list) ? list.filter((s) => s && s.key) : [];
+  }
+  // the desktop that starts: the one picked here, else the user's last one, else LightDM's default,
+  // skipping any that is no longer installed
+  function sessionKey() {
+    const list = sessions();
+    const known = (k) => k && (!list.length || list.some((s) => s.key === k));
+    return [chosen, user && user.session, prop("default_session", null)].find(known) ||
+           (list[0] && list[0].key) || "xfce";
+  }
+  const CHECK = '<svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const NO_CHECK = '<svg viewBox="0 0 16 16" width="16" height="16"></svg>';
+
+  function buildDeskMenu() {
+    const menu = $("deskmenu");
+    menu.innerHTML = "";
+    const list = sessions();
+    const now = sessionKey();
+    list.forEach((s) => {
+      const b = document.createElement("button");
+      b.className = "pitem";
+      b.setAttribute("role", "menuitemradio");
+      b.setAttribute("aria-checked", String(s.key === now));
+      b.innerHTML = s.key === now ? CHECK : NO_CHECK;
+      const span = document.createElement("span");
+      span.textContent = s.name || s.key;
+      b.append(span);
+      b.addEventListener("click", safe((e) => {
+        e.stopPropagation();
+        if (state === "busy") return;
+        chosen = s.key;
+        closeMenus();
+        buildDeskMenu();
+        focusFirst();
+      }));
+      menu.append(b);
+    });
+    const cur = list.find((s) => s.key === now);
+    $("desk").title = "Desktop: " + (cur ? cur.name || cur.key : now);
+    $("desk").style.display = list.length > 1 ? "" : "none";
+  }
+
   function buildPowerMenu() {
     const menu = $("powermenu");
     menu.innerHTML = "";
@@ -350,12 +396,20 @@
       const span = document.createElement("span");
       span.textContent = label;
       b.append(span);
-      b.addEventListener("click", safe((e) => { e.stopPropagation(); closePowerMenu(); call(action); }));
+      b.addEventListener("click", safe((e) => { e.stopPropagation(); closeMenus(); call(action); }));
       menu.append(b);
     });
     $("power").style.display = menu.children.length ? "" : "none";
   }
-  function closePowerMenu() { $("powermenu").classList.remove("show"); }
+  const MENUS = ["powermenu", "deskmenu"];
+  function closeMenus() { MENUS.forEach((m) => $(m).classList.remove("show")); }
+  function menuOpen() { return MENUS.some((m) => $(m).classList.contains("show")); }
+  // open one corner menu, closing the other
+  function toggleMenu(id) {
+    const open = $(id).classList.contains("show");
+    closeMenus();
+    $(id).classList.toggle("show", !open);
+  }
 
   // ---------- input ----------
   function wire() {
@@ -368,7 +422,7 @@
         return;
       }
       if (e.key === "Escape") {
-        if ($("powermenu").classList.contains("show")) closePowerMenu();
+        if (menuOpen()) closeMenus();
         else drop();
         return;
       }
@@ -398,12 +452,10 @@
     }));
     $("ok").addEventListener("click", backToPassword);
 
-    $("power").addEventListener("click", safe((e) => {
-      e.stopPropagation();
-      $("powermenu").classList.toggle("show");
-    }));
+    $("power").addEventListener("click", safe((e) => { e.stopPropagation(); toggleMenu("powermenu"); }));
+    $("desk").addEventListener("click", safe((e) => { e.stopPropagation(); toggleMenu("deskmenu"); }));
     $("signin").addEventListener("mousedown", safe((e) => {
-      if (!$("corner").contains(e.target)) closePowerMenu();
+      if (!$("corner").contains(e.target)) closeMenus();
       if (state === "signin" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") {
         setTimeout(() => focusFirst(), 0);
       }
