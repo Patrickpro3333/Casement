@@ -2,7 +2,7 @@
 
 use crate::apps::{self, app_info};
 use crate::flyout::{css, workarea};
-use crate::{qs, sys, Qs};
+use crate::{motion, qs, sys, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -107,7 +107,7 @@ impl Qs {
 
     fn toggle_menu(&self, search: bool) {
         let st = &self.st;
-        let open = st.ui().is_some_and(|u| u.win.is_visible());
+        let open = st.ui().is_some_and(|u| motion::shown(&u.win));
         if open && st.search_mode.get() == search {
             self.close_start();
             st.closed_at.set(None); // closed by this press itself: the next press may open it at once
@@ -119,8 +119,8 @@ impl Qs {
     }
 
     pub fn close_start(&self) {
-        if let Some(u) = self.st.ui().filter(|u| u.win.is_visible()) {
-            u.win.hide();
+        if let Some(u) = self.st.ui().filter(|u| motion::shown(&u.win)) {
+            motion::close(&u.win, |w| w.hide());
             self.st.closed_at.set(Some(Instant::now()));
             self.st.closed_search.set(self.st.search_mode.get());
         }
@@ -154,7 +154,9 @@ impl Qs {
         let wa = workarea();
         let height = START_H.min(wa.height() - 24);
         u.win.resize(START_W, height);
-        u.win.move_(wa.x() + 12, wa.y() + wa.height() - height - 12);
+        let pos = (wa.x() + 12, wa.y() + wa.height() - height - 12);
+        u.win.move_(pos.0, pos.1);
+        motion::open(&u.win, Some(pos));
         u.win.show();
         u.win.present_with_time(self.xtime());
         u.search.grab_focus();
@@ -382,7 +384,12 @@ impl Qs {
     fn start_view(&self, name: &str) {
         let Some(u) = self.st.ui() else { return };
         match name { "all" => self.sm_fill_all(), "recent" => self.sm_fill_recent(&u.recent_box, 30, 2), "recents" => self.sr_fill_recents(), _ => {} }
-        u.stack.set_visible_child_name(name);
+        let from = u.stack.visible_child_name();
+        let slide = motion::shown(&u.win) && name != "search" && from.as_deref().is_some_and(|f| f != name && f != "search");
+        u.stack.set_transition_duration(if slide { 200 } else { 110 }); // read when the switch starts
+        u.stack.set_visible_child_full(name, if !slide { gtk::StackTransitionType::Crossfade }
+            else if name == self.home_view() { gtk::StackTransitionType::SlideRight } else { gtk::StackTransitionType::SlideLeft });
+        u.stack.set_transition_duration(110);
         let Some(child) = u.stack.visible_child() else { return };
         let scrolls: Vec<gtk::Widget> = if child.is::<gtk::ScrolledWindow>() { vec![child] }
             else { child.downcast::<gtk::Container>().map(|c| c.children()).unwrap_or_default() };
@@ -631,7 +638,7 @@ impl Qs {
 
     fn start_focus_check(&self) {
         if let Some(u) = self.st.ui() {
-            if u.win.is_visible() && !self.st.menu_open.get() && !u.win.is_active() { self.close_start(); }
+            if motion::shown(&u.win) && !self.st.menu_open.get() && !u.win.is_active() { self.close_start(); }
         }
     }
 
