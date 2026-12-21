@@ -10,7 +10,7 @@
   let auths = 0;
   const ld = {
     users, sessions: q("onesession") ? [{ key: "casement", name: "Casement" }]
-      : [{ key: "casement", name: "Casement" }, { key: "xfce", name: "Xfce Session" }, { key: "xfce-wayland", name: "Xfce (Wayland)" }],
+      : [{ key: "casement", name: "Casement" }, { key: "xfce", name: "Xfce Session" }, { key: "xfce-wayland", name: "Xfce Session (Wayland)" }],
     default_session: "casement",
     select_user_hint: null, lock_hint: false, can_suspend: true, can_shutdown: true, can_restart: true,
     in_authentication: false, is_authenticated: false, authentication_user: null,
