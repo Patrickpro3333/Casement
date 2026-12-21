@@ -212,8 +212,8 @@ Your old settings are saved first, and removing Casement puts them back.
 
 **Extras**
 - `phone-sudo`: type `sudo` passwords from your phone. A small web page, reachable only over your own
-  Tailscale network and only from the phones you list.
-- `ram`: smaller compressed-swap index and a few on-demand services, for lower memory use at idle.
+  Tailscale network and only from the phones you list. Tailscale runs only while a prompt is open.
+- `ram`: compressed swap without zram's fixed cost, huge pages only on request, and a few on-demand services, for lower memory use at idle.
 - `power-mode`: Windows-style power modes (Save Energy / Balanced / Maximum Performance).
 
 ## For developers
@@ -239,7 +239,7 @@ adding a new program.
 - `smooth-boot/install.sh`: boot splash on the Intel driver from the start (Intel graphics, mkinitcpio, Limine).
 - `power-mode/install.sh`: CPU limits for the three power modes (tuned for an i7-8750H).
 - `ram/install.sh`: compressed swap without zram's fixed cost (zswap and an 8 GB swap file, btrfs), and huge pages only for programs that ask (frees about 180 MB in all).
-- `phone-sudo/setup.sh`: type `sudo` passwords from your phone, over Tailscale.
+- `phone-sudo/setup.sh`: type `sudo` passwords from your phone, over Tailscale, which then runs only while a prompt is open.
 - `boot-splash/install.sh`: hand the boot splash over to the sign-in screen (Plymouth and LightDM).
 - They *copy* from this folder into `/usr`, `/etc` and `/usr/local`. Root never runs code from your home
   folder, because a root program read from a folder you can write to would let any program of yours become root.
