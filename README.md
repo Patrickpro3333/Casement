@@ -115,6 +115,9 @@ you.** If you still see your old desktop, pick Casement yourself:
 | **KDE Plasma** (Kubuntu, Fedora KDE) | pick **Casement** in the *Session* list at the bottom left |
 | anything else | look for a *Session* menu (often a small icon in a corner) and pick **Casement** |
 
+On Casement's own sign-in screen (`--signin`), the **screen** button at the bottom right, next to power, picks the
+desktop: Casement, plain XFCE, or any other you have installed. It remembers your choice for the next time.
+
 The first time, wait a few seconds while it finishes setting up. Then press the **Windows key**: the Start menu
 opens. On a laptop, the battery and brightness button sits next to the clock.
 
@@ -200,7 +203,8 @@ Your old settings are saved first, and removing Casement puts them back.
   - A tray with an overflow arrow.
 
 **Sign-in and start-up**
-- A Windows 11-style sign-in screen for LightDM (`lightdm-theme/win11`): lock screen, password, Welcome.
+- A Windows 11-style sign-in screen for LightDM (`lightdm-theme/win11`): lock screen, password, Welcome, and a
+  desktop button next to power that switches between the desktops you have installed.
 - **No black screens** from power-on to desktop:
   - the boot splash runs on the real graphics driver from the start (`smooth-boot`);
   - the splash hands over straight to the sign-in screen (`boot-splash`);
