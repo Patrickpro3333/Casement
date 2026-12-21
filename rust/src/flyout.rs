@@ -80,6 +80,9 @@ impl Qs {
         if !f.win.is_visible() || self.closing.get() { return; }
         self.closing.set(true);
         self.hidden_at.set(Some(Instant::now()));
+        self.open.set(""); // the icons' tooltips back
+        self.refresh_tray();
+        self.update_power_button();
         self.slide(false);
         if self.pm_note_pending.replace(false) && self.power_mode() != *self.pm_open_mode.borrow() {
             // not when switched away and back
@@ -291,7 +294,7 @@ impl Qs {
                 q.button_pending.set(false);
                 let batt = q.battery.as_ref().map(power::battery_info);
                 power::write_power_button(batt.as_ref(), q.backlight.as_ref().map(power::brightness),
-                                          q.power_mode().as_deref());
+                                          q.power_mode().as_deref(), q.open.get() != "power");
                 if q.genmon.borrow().is_none() { *q.genmon.borrow_mut() = power::power_button_plugin(); }
                 let g = q.genmon.borrow().clone();
                 if let Some(g) = g {
@@ -329,6 +332,7 @@ impl Qs {
     fn show_flyout(&self, mode: &'static str) {
         let f = self.flyout.get_or_init(|| self.build_flyout());
         self.mode.set(mode);
+        self.open.set(mode); // the refreshes below take its icon's tooltip away
         if !f.win.is_visible() { *self.pm_open_mode.borrow_mut() = self.power_mode(); }
         self.closing.set(false);
         f.dev_revealer.set_reveal_child(false);
