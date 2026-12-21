@@ -10,7 +10,8 @@ choice on the sign-in screen, and you can remove it any time.
 
 [![Casement trailer: Start menu, search, Alt+Tab, snapping, quick settings and Task View. Click for the full video.](docs/trailer.gif)](docs/trailer.mp4)
 
-*Click the preview to watch the trailer with narration and music (54 seconds).*
+*Click the preview to watch the trailer with narration and music (54 seconds). It's also on the
+[Casement website](https://patrickpro3333.github.io/Casement/), next to the install command.*
 
 > Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation. Casement contains no
 > Microsoft code, images or sounds; the wallpaper and the sound effect are original.
@@ -279,7 +280,7 @@ The look also uses these, which are not included (get them from their authors):
 | `patches/` | changes to the Docklike taskbar plugin and the XFCE panel's tray |
 | `tests/` | install tests in fresh Ubuntu, Fedora and Arch containers, the installer's update, and the Welcome cover tests |
 | `wallpaper/`, `sounds/` | the original wallpaper (SVG) and volume sound |
-| `docs/` | the screenshot and trailer at the top of this page |
+| `docs/` | the website (GitHub Pages; its look is in `DESIGN.md`), the screenshot and the trailer |
 
 ### Tests
 
