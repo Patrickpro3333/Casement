@@ -9,7 +9,9 @@ desktop it installs and the trailer.
 - **Type:** Selawik, the open font Casement uses on the desktop: Semibold for headings, Regular for text.
   Monospace only for the install command, because it must be read exactly.
 - **Imagery:** the Bloom wallpaper from `lightdm-theme/win11/bg.png`, blurred and darkened like the trailer's
-  title card, and real footage from the trailer. No made-up screenshots, logos or people.
+  title card, and real footage from the trailer. The pictures under "What you get" (`docs/shots/`) and the
+  link preview (`docs/og.jpg`) are frames cut from `docs/trailer.mp4`; remake them from it if the trailer
+  changes. No made-up screenshots, logos or people.
 - **Motif:** keycaps for every key the reader has to press.
 - **Voice:** like the README: short sentences, "you", practical, no hype.
 - **Dial:** ENERGY 2 / RHYTHM 2 / MOTION 1 (hover and press feedback only).
