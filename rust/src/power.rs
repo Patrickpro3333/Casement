@@ -164,14 +164,15 @@ pub fn draw_battery(cr: &Context, x: f64, y: f64, w: f64, h: f64, pct: i64, stat
     cr.paint()?;
     if state == 1 {
         let bh = h * 0.78;
-        let (bolt_w, by) = (bh * 0.6, y - bh * 0.4);
+        let lw = (h * 0.12).max(1.5);
+        let (bolt_w, by) = (bh * 0.6, (y - bh * 0.4).max(lw / 2.0)); // its outline stays inside the picture
         let bx = x + w - bolt_w;
         let pts = [(0.7, 0.0), (0.1, 0.56), (0.48, 0.56), (0.3, 1.0), (0.9, 0.42), (0.52, 0.42)];
         cr.move_to(bx + pts[0].0 * bolt_w, by);
         for (px, py) in &pts[1..] { cr.line_to(bx + px * bolt_w, by + py * bh); }
         cr.close_path();
         cr.set_line_join(cairo::LineJoin::Round);
-        cr.set_line_width((h * 0.12).max(1.5));
+        cr.set_line_width(lw);
         cr.set_source_rgb(0.125, 0.125, 0.125);
         cr.stroke_preserve()?;
         cr.set_source_rgb(1.0, 1.0, 1.0);
@@ -375,10 +376,15 @@ mod tests {
     }
     #[test]
     fn draws() {
-        let s = cairo::ImageSurface::create(cairo::Format::ARgb32, 68, 28).unwrap();
+        // the button's 68 x 28 picture drawn 4 px down: nothing may land above it (the charging bolt was cut off)
+        let mut s = cairo::ImageSurface::create(cairo::Format::ARgb32, 68, 32).unwrap();
         let cr = Context::new(&s).unwrap();
+        cr.translate(0.0, 4.0);
         draw_battery(&cr, 4.0, 6.0, 36.0, 17.0, 100, 1, Some("performance")).unwrap();
         draw_sun(&cr, 55.0, 14.0, 0.82).unwrap();
+        drop(cr);
+        let stride = s.stride() as usize;
+        assert!(s.data().unwrap()[..4 * stride].iter().all(|&b| b == 0));
     }
     #[test]
     fn xfconf() {
