@@ -42,7 +42,7 @@ pub fn note_rate(watts: f64) {
 }
 
 pub fn span(secs: f64) -> String {
-    let mins = pyround(secs / 60.0);
+    let mins = pyround(secs / 60.0).max(1); // its last half minute reads "1 min", not "0 min"
     let (h, m) = (mins / 60, mins % 60);
     match (h, m) { (0, m) => format!("{m} min"), (h, 0) => format!("{h} h"), (h, m) => format!("{h} h {m} min") }
 }
@@ -352,6 +352,7 @@ mod tests {
         assert_eq!(battery_status(props(&[("State", 5.0), ("Energy", 5.0)]), Some(20.0)).2,
                    "Plugged in, not charging · lasts about 15 min");
         assert_eq!(battery_status(props(&[("State", 0.0)]), None).2, "Battery status unknown");
+        assert_eq!(battery_status(props(&[("State", 2.0), ("TimeToEmpty", 20.0)]), None).2, "On battery · lasts about 1 min");
     }
     #[test]
     fn looks() {
