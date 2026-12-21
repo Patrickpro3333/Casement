@@ -138,7 +138,7 @@ impl Qs {
             bus.signal_subscribe(Some("org.xfce.Xfconf"), Some("org.xfce.Xfconf"), Some("PropertyChanged"), Some("/org/xfce/Xfconf"),
                                  Some("xfce4-panel"), gio::DBusSignalFlags::NONE, |_, _, _, _, _, args| {
                 let prop = args.child_value(1);
-                if prop.str().is_some_and(|p| p.ends_with("/hidden-legacy-items") || p.ends_with("/known-legacy-items")) {
+                if prop.str().is_some_and(|p| p.ends_with("-items")) {
                     fix_tray_order();
                 }
             });
@@ -237,7 +237,7 @@ impl Qs {
 
 /// Keep the Windows order (network, then volume) in the XFCE tray, the network icon right before the volume one. nm-applet renames its tray entry
 /// when the signal changes, and a new name is appended after ours, so move network entries back in front.
-/// nm-applet's tray titles per state: "Wi-Fi network connection …", "Wired network …", "No network connection", "Networking disabled", and "Wireless …"/"Mobile broadband …" on older versions.
+/// nm-applet's tray titles per state (its legacy icon; as a StatusNotifier icon, Ubuntu's build, it is "nm-applet"): "Wi-Fi network connection …", "Wired network …", "No network connection", "Networking disabled", and "Wireless …"/"Mobile broadband …" on older versions.
 fn is_network_name(name: &str) -> bool {
     let l = name.to_lowercase();
     ["wi-fi", "wifi", "wireless", "wired", "ethernet", "network", "no network", "mobile", "broadband", "vpn"].iter().any(|p| l.starts_with(p))
@@ -246,7 +246,7 @@ fn is_network_name(name: &str) -> bool {
 /// Casement's own tray icons and the network one stay beside the clock, like Windows' system icons, never behind the
 /// ^: the tray hides every icon it hasn't seen before (hide-new-items), and nm-applet's name changes with the signal.
 fn is_system_icon(name: &str) -> bool {
-    is_network_name(name) || ["volume", "clipboard history", "win11-quick-settings"].contains(&name.to_lowercase().as_str())
+    is_network_name(name) || ["volume", "clipboard history", "win11-quick-settings", "nm-applet"].contains(&name.to_lowercase().as_str())
 }
 
 fn fix_tray_order() {
@@ -256,16 +256,19 @@ fn fix_tray_order() {
         let p = w.next()?;
         (w.next() == Some("systray")).then(|| p.to_string())
     }) else { return };
-    let hidden_prop = format!("{plugin}/hidden-legacy-items");
-    let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop]);
-    let hidden: Vec<&str> = out.lines().skip(2).filter(|l| !l.trim().is_empty()).collect();
-    let keep: Vec<&str> = hidden.iter().copied().filter(|i| !is_system_icon(i)).collect();
-    if keep.len() != hidden.len() {
-        // never remove the setting: the tray ignores a removal and keeps the icon hidden; an empty name it ignores
-        let keep = if keep.is_empty() { vec![""] } else { keep };
-        let mut cmd = vec!["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop, "--force-array"];
-        for i in &keep { cmd.extend(["-t", "string", "-s", i]); }
-        sys::run(&cmd);
+    // legacy (XEmbed) icons and StatusNotifier ones have separate lists
+    for list in ["hidden-legacy-items", "hidden-items"] {
+        let hidden_prop = format!("{plugin}/{list}");
+        let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop]);
+        let hidden: Vec<&str> = out.lines().skip(2).filter(|l| !l.trim().is_empty()).collect();
+        let keep: Vec<&str> = hidden.iter().copied().filter(|i| !is_system_icon(i)).collect();
+        if keep.len() != hidden.len() {
+            // never remove the setting: the tray ignores a removal and keeps the icon hidden; an empty name it ignores
+            let keep = if keep.is_empty() { vec![""] } else { keep };
+            let mut cmd = vec!["xfconf-query", "-c", "xfce4-panel", "-p", &hidden_prop, "--force-array"];
+            for i in &keep { cmd.extend(["-t", "string", "-s", i]); }
+            sys::run(&cmd);
+        }
     }
     let prop = format!("{plugin}/known-legacy-items");
     let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", &prop]);
@@ -311,7 +314,7 @@ mod tests {
 
     #[test]
     fn system_icons_stay_out_of_the_overflow() {
-        for n in ["volume", "clipboard history", "win11-quick-settings", "wi-fi network connection “Home” active: Home (70%)"] {
+        for n in ["volume", "clipboard history", "win11-quick-settings", "wi-fi network connection “Home” active: Home (70%)", "nm-applet"] {
             assert!(super::is_system_icon(n), "{n}");
         }
         for n in ["Claude_status_icon_1", "steam", "discord", "blueman"] { assert!(!super::is_system_icon(n), "{n}"); }
