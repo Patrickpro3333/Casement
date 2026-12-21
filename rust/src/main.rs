@@ -41,6 +41,8 @@ pub struct Qs {
     pub flyout_pos: Cell<Option<(i32, i32)>>,
     pub mode: Cell<&'static str>,
     pub closing: Cell<bool>,
+    /// the flyout on screen ("volume", "power" or ""): its icon shows no tooltip meanwhile, as in Windows
+    pub open: Cell<&'static str>,
     pub hidden_at: Cell<Option<Instant>>,
     pub slide_id: RefCell<Option<gtk::TickCallbackId>>,
     pub updating: Cell<bool>,
@@ -75,7 +77,7 @@ impl Qs {
         let q = Rc::new(Qs {
             app: app.clone(), tray: OnceCell::new(), clip_tray: OnceCell::new(), tray_hover: RefCell::default(),
             tray_menu: RefCell::default(), flyout: OnceCell::new(), flyout_pos: Cell::new(None),
-            mode: Cell::new("volume"), closing: Cell::new(false), hidden_at: Cell::new(None),
+            mode: Cell::new("volume"), closing: Cell::new(false), open: Cell::new(""), hidden_at: Cell::new(None),
             slide_id: RefCell::default(), updating: Cell::new(false), osd: OnceCell::new(),
             osd_timer: RefCell::default(), backlight: power::find_backlight(), battery: power::battery_device(),
             last_mode: RefCell::new(None), profiles, pm_note_id: Cell::new(0), pm_note_pending: Cell::new(false),
@@ -231,6 +233,7 @@ impl Qs {
         if let Some(t) = self.tray.get() {
             t.set_from_icon_name(audio::icon(v, m));
             t.set_tooltip_text(&if m { "Speakers: muted".into() } else { format!("Speakers: {v}%") });
+            t.set_has_tooltip(self.open.get() != "volume"); // it would cover the volume flyout
         }
     }
 }

@@ -27,6 +27,9 @@ impl StatusIcon {
     pub fn set_tooltip_text(&self, t: &str) {
         unsafe { ffi::gtk_status_icon_set_tooltip_text(self.to_glib_none().0, t.to_glib_none().0) }
     }
+    pub fn set_has_tooltip(&self, on: bool) {
+        unsafe { ffi::gtk_status_icon_set_has_tooltip(self.to_glib_none().0, on.into_glib()) }
+    }
     pub fn has_icon(&self) -> bool {
         unsafe {
             !ffi::gtk_status_icon_get_gicon(self.to_glib_none().0).is_null()

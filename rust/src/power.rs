@@ -42,7 +42,7 @@ pub fn note_rate(watts: f64) {
 }
 
 pub fn span(secs: f64) -> String {
-    let mins = pyround(secs / 60.0);
+    let mins = pyround(secs / 60.0).max(1); // its last half minute reads "1 min", not "0 min"
     let (h, m) = (mins / 60, mins % 60);
     match (h, m) { (0, m) => format!("{m} min"), (h, 0) => format!("{h} h"), (h, m) => format!("{h} h {m} min") }
 }
@@ -232,7 +232,7 @@ pub fn power_profiles() -> Option<gio::DBusProxy> {
 
 /// battery: (pct, state, status) or None; brightness: percent or None; mode: power mode or None.
 /// The battery can be hidden (battery_on_taskbar) while the sun stays, to open the panel.
-pub fn write_power_button(battery: Option<&(i64, u32, String)>, brightness: Option<i64>, mode: Option<&str>) {
+pub fn write_power_button(battery: Option<&(i64, u32, String)>, brightness: Option<i64>, mode: Option<&str>, tooltip: bool) {
     let dir = power_dir();
     let _ = std::fs::create_dir_all(&dir);
     let shown = battery.filter(|_| brightness.is_none() || battery_on_taskbar());
@@ -247,10 +247,12 @@ pub fn write_power_button(battery: Option<&(i64, u32, String)>, brightness: Opti
     let tmp = format!("{png}.tmp");
     let Ok(mut f) = std::fs::File::create(&tmp) else { return };
     if surface.write_to_png(&mut f).is_err() || std::fs::rename(&tmp, &png).is_err() { return; }
-    let mut tip = vec![];
-    if let Some(b) = battery { tip.push(format!("Battery: {}% ({})", b.0, b.2)); }
-    if let Some(b) = brightness { tip.push(format!("Brightness: {b}%")); }
-    tip.extend(POWER_MODES.iter().filter(|m| Some(m.0) == mode).map(|m| format!("Power mode: {}", m.1)));
+    let mut tip = vec![]; // none while its flyout is open (GTK shows no tooltip for an empty one)
+    if tooltip {
+        if let Some(b) = battery { tip.push(format!("Battery: {}% ({})", b.0, b.2)); }
+        if let Some(b) = brightness { tip.push(format!("Brightness: {b}%")); }
+        tip.extend(POWER_MODES.iter().filter(|m| Some(m.0) == mode).map(|m| format!("Power mode: {}", m.1)));
+    }
     let xml = format!("<img>{png}</img><click>{} --power</click><tool>{}</tool>", home(".local/bin/win11"),
                       glib::markup_escape_text(&tip.join("\n")));
     let _ = write_atomic(&format!("{dir}/genmon.xml"), xml.as_bytes());
@@ -350,6 +352,7 @@ mod tests {
         assert_eq!(battery_status(props(&[("State", 5.0), ("Energy", 5.0)]), Some(20.0)).2,
                    "Plugged in, not charging · lasts about 15 min");
         assert_eq!(battery_status(props(&[("State", 0.0)]), None).2, "Battery status unknown");
+        assert_eq!(battery_status(props(&[("State", 2.0), ("TimeToEmpty", 20.0)]), None).2, "On battery · lasts about 1 min");
     }
     #[test]
     fn looks() {
