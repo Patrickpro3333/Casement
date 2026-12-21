@@ -124,6 +124,13 @@ fn undo(cfg: &Path, backup: &Path) -> std::io::Result<()> {
     if !empty && !Command::new("tar").arg("-xzf").arg(backup).arg("-C").arg(cfg).status()?.success() {
         return Err(std::io::Error::other("could not unpack the backup"));
     }
+    // pcmanfm-qt reads the system's settings (Lubuntu's wallpaper) only while its profile folder doesn't exist: with no
+    // settings from before Casement, the folder Casement made goes too (with its recent files), or the desktop is black
+    let pcm = cfg.join("pcmanfm-qt/lxqt");
+    if !pcm.join("settings.conf").exists() {
+        let _ = fs::remove_dir_all(&pcm);
+        let _ = fs::remove_dir(cfg.join("pcmanfm-qt")); // only if empty
+    }
     fs::remove_file(backup)?;
     println!("LXQt settings from before Casement are back (from the next sign-in).");
     Ok(())
@@ -210,6 +217,32 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn undo_leaves_no_empty_desktop_profile() {
+        let cfg = std::env::temp_dir().join(format!("casement-undo-test-{}", std::process::id()));
+        let pcm = cfg.join("pcmanfm-qt/lxqt");
+        for had_settings in [false, true] {
+            let _ = fs::remove_dir_all(&cfg);
+            fs::create_dir_all(&pcm).unwrap();
+            let backup = cfg.join("backup.tar.gz");
+            if had_settings {
+                fs::write(pcm.join("settings.conf"), "[Desktop]\nWallpaper=mine.png\n").unwrap();
+                assert!(Command::new("tar").arg("-czf").arg(&backup).arg("-C").arg(&cfg).arg("pcmanfm-qt/lxqt/settings.conf").status().unwrap().success());
+            } else {
+                fs::write(&backup, b"").unwrap(); // nothing of these existed before Casement
+            }
+            fs::write(pcm.join("settings.conf"), "[Desktop]\nWallpaper=casement.png\n").unwrap();
+            fs::write(pcm.join("recent-files.conf"), "").unwrap();
+            undo(&cfg, &backup).unwrap();
+            if had_settings {
+                assert!(fs::read_to_string(pcm.join("settings.conf")).unwrap().contains("mine.png"));
+            } else {
+                assert!(!cfg.join("pcmanfm-qt").exists(), "the system's settings would be ignored");
+            }
+        }
+        fs::remove_dir_all(&cfg).unwrap();
+    }
+
     #[test]
     fn ini_round_trip_and_shortcuts() {
         let mut c = Ini::default();
