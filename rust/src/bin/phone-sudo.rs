@@ -7,7 +7,9 @@ use std::io::IsTerminal;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
-const RUN: &str = r#"sh -c "$1"; s=$?; echo $s > "$HOME/.cache/phone-sudo/status"; echo; echo "Finished (exit $s). Closing in 5 s."; sleep 5"#;
+// Tailscale, which carries the phone page, runs only while a prompt is open: started here if it isn't running (the
+// setup's polkit rule allows it, without it nothing happens), stopped when the phone has had 5 s to show the result.
+const RUN: &str = r#"t=; systemctl -q is-active tailscaled || { systemctl --no-ask-password start tailscaled 2>/dev/null && t=1; }; sh -c "$1"; s=$?; echo $s > "$HOME/.cache/phone-sudo/status"; echo; echo "Finished (exit $s). Closing in 5 s."; sleep 5; [ -z "$t" ] || systemctl --no-ask-password stop tailscaled"#;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

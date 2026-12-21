@@ -1,0 +1,9 @@
+// Phone sudo: Tailscale, which carries the phone page, runs only while a sudo prompt is open. phone-sudo starts it
+// for the prompt and stops it after, so an admin in the active local session may start and stop it without a password.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "tailscaled.service" &&
+        (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+        subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
