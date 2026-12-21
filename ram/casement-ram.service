@@ -1,5 +1,5 @@
 [Unit]
-Description=Huge pages only for programs that ask, and the kernel's normal free-memory reserve
+Description=Huge pages only for programs that ask, the kernel's normal free-memory reserve, and zswap
 After=systemd-sysctl.service
 
 [Service]
@@ -8,7 +8,8 @@ RemainAfterExit=yes
 # "always" packs even nearly empty memory into 2 MiB pages and makes the kernel keep 66 MiB free for them, which counts
 # as used. "madvise" keeps huge pages for programs that ask (virtual machines, databases). 16 MiB is the kernel's own
 # reserve for 16 GB without huge pages; it goes second, because changing the mode raises the reserve again.
-ExecStart=/bin/sh -c 'echo madvise > /sys/kernel/mm/transparent_hugepage/enabled && echo 16384 > /proc/sys/vm/min_free_kbytes'
+# zswap compresses pages on their way to the swap file and keeps them in RAM until they go cold.
+ExecStart=/bin/sh -c 'echo madvise > /sys/kernel/mm/transparent_hugepage/enabled && echo 16384 > /proc/sys/vm/min_free_kbytes && echo Y > /sys/module/zswap/parameters/enabled'
 
 [Install]
 WantedBy=multi-user.target
