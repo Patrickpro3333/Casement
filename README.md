@@ -238,7 +238,7 @@ adding a new program.
 **Extras the installer leaves out**: tuned for one machine, or personal. They're run with `sudo`, and most take `undo`:
 - `smooth-boot/install.sh`: boot splash on the Intel driver from the start (Intel graphics, mkinitcpio, Limine).
 - `power-mode/install.sh`: CPU limits for the three power modes (tuned for an i7-8750H).
-- `ram/install.sh`: a smaller compressed swap, and huge pages only for programs that ask (frees about 150 MB the kernel kept aside for them).
+- `ram/install.sh`: compressed swap without zram's fixed cost (zswap and an 8 GB swap file, btrfs), and huge pages only for programs that ask (frees about 180 MB in all).
 - `phone-sudo/setup.sh`: type `sudo` passwords from your phone, over Tailscale.
 - `boot-splash/install.sh`: hand the boot splash over to the sign-in screen (Plymouth and LightDM).
 - They *copy* from this folder into `/usr`, `/etc` and `/usr/local`. Root never runs code from your home
