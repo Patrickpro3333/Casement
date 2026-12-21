@@ -3,7 +3,7 @@
 
 use crate::flyout::{css, rgba_window, workarea};
 use crate::wnck::{self, Screen, Window};
-use crate::{qs, sys, x, Qs};
+use crate::{motion, qs, sys, x, Qs};
 use gtk::gdk_pixbuf::InterpType;
 use gtk::{gdk, glib, prelude::*};
 use std::cell::{Cell, RefCell};
@@ -160,7 +160,7 @@ impl Qs {
     }
 
     fn close_taskview(&self) {
-        if let Some(w) = self.wn.taskview.borrow_mut().take() { unsafe { w.destroy() } }
+        if let Some(w) = self.wn.taskview.borrow_mut().take() { motion::close(&w, |w| unsafe { w.destroy() }) }
     }
 
     fn show_taskview(&self) {
@@ -215,6 +215,7 @@ impl Qs {
         outer.pack_end(&desks, false, false, 0);
         win.add(&outer);
         *self.wn.taskview.borrow_mut() = Some(win.clone());
+        motion::open(&win, None);
         win.show_all();
         win.present();
     }
@@ -261,7 +262,7 @@ impl Qs {
     }
 
     fn close_signout(&self) {
-        if let Some(s) = self.wn.signout.borrow_mut().take() { unsafe { s.win.destroy() } }
+        if let Some(s) = self.wn.signout.borrow_mut().take() { motion::close(&s.win, |w| unsafe { w.destroy() }) }
     }
 
     fn signout_run(&self, cmd: &[&str]) { self.close_signout(); sys::spawn(cmd); }
@@ -377,6 +378,7 @@ impl Qs {
         menu.hide();
         status.hide();
         win.fullscreen();
+        motion::open(&win, None);
         win.present();
         *self.wn.signout.borrow_mut() = Some(Signout { win, list, cancel, corner, menu, status, status_label });
     }
@@ -431,6 +433,7 @@ impl Qs {
         panel.add(&scroll);
         win.add(&panel);
         set_selected(&cards, index);
+        motion::open(&win, None); // fades in; closing is instant, as in Windows
         win.show_all();
         *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
                                                      grab_tries: Cell::new(0), live_next: Cell::new(0), scroll, rows, per_row });
@@ -644,6 +647,7 @@ impl Qs {
         win.connect_key_press_event(|_, e| { qs().on_snap_assist_key(e); glib::Propagation::Stop });
         win.connect_focus_out_event(|_, _| { qs().close_snap_assist(); glib::Propagation::Proceed });
         set_selected(&cards, 0);
+        motion::open(&win, None);
         win.show_all();
         win.present_with_time(self.xtime());
         *self.wn.sa.borrow_mut() = Some(SnapAssist { win, windows: others, cards, side, index: Cell::new(0) });
@@ -682,7 +686,7 @@ impl Qs {
 
     fn close_snap_assist(&self) {
         let sa = self.wn.sa.borrow_mut().take();
-        if let Some(s) = sa { unsafe { s.win.destroy() } }
+        if let Some(s) = sa { motion::close(&s.win, |w| unsafe { w.destroy() }) }
     }
 
     // ---------- Win+M, Win+Shift+M, Win+Home ----------

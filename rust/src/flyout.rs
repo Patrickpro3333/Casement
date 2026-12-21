@@ -1,7 +1,7 @@
 //! The volume flyout (which is also the battery & brightness flyout), the volume indicator, power
 //! modes, and the sound server watch.
 
-use crate::{audio, power, qs, sys, Qs};
+use crate::{audio, motion, power, qs, sys, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::time::{Duration, Instant};
 
@@ -83,36 +83,11 @@ impl Qs {
         self.open.set(""); // the icons' tooltips back
         self.refresh_tray();
         self.update_power_button();
-        self.slide(false);
+        motion::close(&f.win, |w| { qs().closing.set(false); w.hide(); });
         if self.pm_note_pending.replace(false) && self.power_mode() != *self.pm_open_mode.borrow() {
             // not when switched away and back
             glib::timeout_add_local_once(Duration::from_millis(150), || qs().notify_power_mode());
         }
-    }
-
-    /// Windows 11 flyout motion: rises 24 px while fading in (200 ms), sinks 12 px while fading out
-    /// (120 ms), easing out; then hides when closing.
-    fn slide(&self, opening: bool) {
-        let win = &self.flyout.get().unwrap().win;
-        if let Some(id) = self.slide_id.borrow_mut().take() { id.remove(); }
-        let (x, y) = self.flyout_pos.get().unwrap_or_else(|| win.position());
-        let start = std::cell::Cell::new(None::<f64>);
-        let id = win.add_tick_callback(move |w, clock| {
-            let now = clock.frame_time() as f64 / 1e6;
-            let t0 = *start.get().get_or_insert(now);
-            start.set(Some(t0));
-            let t = ((now - t0) / if opening { 0.2 } else { 0.12 }).min(1.0);
-            let ease = 1.0 - (1.0 - t).powi(3);
-            let shown = if opening { ease } else { 1.0 - ease };
-            w.move_(x, y + ((1.0 - shown) * if opening { 24.0 } else { 12.0 }).round() as i32);
-            w.set_opacity(shown);
-            if t < 1.0 { return glib::ControlFlow::Continue; }
-            let q = qs();
-            q.slide_id.borrow_mut().take();
-            if !opening { q.closing.set(false); w.hide(); }
-            glib::ControlFlow::Break
-        });
-        *self.slide_id.borrow_mut() = Some(id);
     }
 
     fn build_flyout(&self) -> Flyout {
@@ -346,7 +321,7 @@ impl Qs {
         for part in if mode == "volume" { &f.power_part } else { &f.volume_part } { part.hide(); }
         f.win.resize(1, 1); // shrink to what this panel shows; a shown window keeps its old height otherwise
         f.win.show();
-        glib::idle_add_local_once(|| { let q = qs(); q.place_flyout(); q.slide(true); });
+        glib::idle_add_local_once(|| { let q = qs(); q.place_flyout(); motion::open(&q.flyout.get().unwrap().win, q.flyout_pos.get()); });
         f.win.present();
     }
 
@@ -356,7 +331,7 @@ impl Qs {
         let wa = workarea();
         let pos = (wa.x() + wa.width() - nat.width - 12, wa.y() + wa.height() - nat.height - 12);
         self.flyout_pos.set(Some(pos));
-        if self.slide_id.borrow().is_none() { f.win.move_(pos.0, pos.1); } // mid-animation, it moves it there
+        if !motion::moving(&f.win) { f.win.move_(pos.0, pos.1); } // mid-animation, it moves it there
     }
 
     pub fn refresh_audio(&self) {
@@ -456,15 +431,18 @@ impl Qs {
         o.img.set_from_icon_name(Some(audio::icon(v, m)), gtk::IconSize::LargeToolbar);
         o.bar.set_fraction(if m { 0.0 } else { v.min(100) as f64 / 100.0 });
         o.pct.set_text(&if m { "0".into() } else { v.to_string() });
+        let appearing = !motion::shown(&o.win);
+        if appearing { o.win.set_opacity(0.0); }
         o.win.show_all();
         let (_, nat) = o.win.preferred_size();
         let wa = workarea();
-        o.win.move_(wa.x() + (wa.width() - nat.width) / 2, wa.y() + wa.height() - nat.height - 24);
+        let pos = (wa.x() + (wa.width() - nat.width) / 2, wa.y() + wa.height() - nat.height - 24);
+        if appearing { motion::open(&o.win, Some(pos)) } else if !motion::moving(&o.win) { o.win.move_(pos.0, pos.1) }
         if let Some(t) = self.osd_timer.borrow_mut().take() { t.remove(); }
         *self.osd_timer.borrow_mut() = Some(glib::timeout_add_local_once(Duration::from_millis(1600), || {
             let q = qs();
             q.osd_timer.borrow_mut().take();
-            if let Some(o) = q.osd.get() { o.win.hide(); }
+            if let Some(o) = q.osd.get() { motion::close(&o.win, |w| w.hide()); }
         }));
     }
 }

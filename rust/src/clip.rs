@@ -2,7 +2,7 @@
 
 use crate::flyout::{css, workarea};
 use crate::wnck::{Screen, Window};
-use crate::{qs, sys, x, Qs};
+use crate::{motion, qs, sys, x, Qs};
 use gtk::gdk_pixbuf::{InterpType, Pixbuf};
 use gtk::{gdk, glib, prelude::*};
 use std::cell::{Cell, RefCell};
@@ -96,7 +96,9 @@ impl Qs {
         let (px, py) = gdk::Display::default().and_then(|d| d.default_seat()).and_then(|s| s.pointer())
             .map(|p| { let (_, x, y) = p.position(); (x, y) }).unwrap_or((0, 0));
         let wa = workarea();
-        win.move_((px - 180).min(wa.x() + wa.width() - 368).max(wa.x()), (py + 12).min(wa.y() + wa.height() - 468).max(wa.y()));
+        let pos = ((px - 180).min(wa.x() + wa.width() - 368).max(wa.x()), (py + 12).min(wa.y() + wa.height() - 468).max(wa.y()));
+        win.move_(pos.0, pos.1);
+        motion::open(&win, Some(pos));
         let bx = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         head.set_margin_start(16);
@@ -237,7 +239,7 @@ impl Qs {
 
     fn close_clipboard(&self) {
         let u = self.cb.win.borrow_mut().take();
-        if let Some(u) = u { unsafe { u.win.destroy() } }
+        if let Some(u) = u { motion::close(&u.win, |w| unsafe { w.destroy() }) }
     }
 }
 

@@ -2,7 +2,7 @@
 
 use crate::apps::panel_plugin;
 use crate::flyout::{css, workarea};
-use crate::{qs, sys, Qs};
+use crate::{motion, qs, sys, Qs};
 use gtk::gdk_pixbuf::{Colorspace, InterpType, Pixbuf};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::cell::{Cell, RefCell};
@@ -93,7 +93,7 @@ fn dbusmenu(name: &str, path: &str) -> Option<gtk::Menu> {
 
 impl Qs {
     pub fn toggle_overflow(&self, rect: &[&str]) {
-        if self.tr.win.borrow().as_ref().is_some_and(|w| w.is_visible()) {
+        if self.tr.win.borrow().as_ref().is_some_and(motion::shown) {
             self.close_overflow();
             self.tr.closed_at.set(None); // closed by this click itself: the next click may open it at once
         } else if self.tr.closed_at.get().map_or(true, |t| t.elapsed() > Duration::from_millis(350)) {
@@ -179,8 +179,10 @@ impl Qs {
             Ok([ax, _, aw, _]) => (*ax, *aw),
             _ => (pointer().0, 0), // opened some other way: centre on the pointer
         };
-        win.move_((ax + aw / 2 - nat.width / 2).min(wa.x() + wa.width() - nat.width - 8).max(wa.x() + 8),
-                  wa.y() + wa.height() - nat.height - 12);
+        let pos = ((ax + aw / 2 - nat.width / 2).min(wa.x() + wa.width() - nat.width - 8).max(wa.x() + 8),
+                   wa.y() + wa.height() - nat.height - 12);
+        win.move_(pos.0, pos.1);
+        motion::open(&win, Some(pos));
         win.show_all();
         win.present_with_time(self.xtime());
         *self.tr.win.borrow_mut() = Some(win);
@@ -188,14 +190,14 @@ impl Qs {
     }
 
     fn ovf_focus_check(&self) {
-        let close = self.tr.win.borrow().as_ref().is_some_and(|w| w.is_visible() && !w.is_active()) && !self.tr.menu_open.get();
+        let close = self.tr.win.borrow().as_ref().is_some_and(|w| motion::shown(w) && !w.is_active()) && !self.tr.menu_open.get();
         if close { self.close_overflow(); }
     }
 
     fn close_overflow(&self) {
-        let shown = self.tr.win.borrow().as_ref().filter(|w| w.is_visible()).cloned();
+        let shown = self.tr.win.borrow().as_ref().filter(|w| motion::shown(w)).cloned();
         if let Some(w) = shown {
-            w.hide();
+            motion::close(&w, |w| w.hide());
             self.tr.closed_at.set(Some(Instant::now()));
             tray_arrow(false);
         }

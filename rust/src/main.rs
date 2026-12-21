@@ -12,6 +12,7 @@ mod apps;
 mod audio;
 mod clip;
 mod flyout;
+mod motion;
 mod power;
 mod snip;
 mod start;
@@ -44,7 +45,6 @@ pub struct Qs {
     /// the flyout on screen ("volume", "power" or ""): its icon shows no tooltip meanwhile, as in Windows
     pub open: Cell<&'static str>,
     pub hidden_at: Cell<Option<Instant>>,
-    pub slide_id: RefCell<Option<gtk::TickCallbackId>>,
     pub updating: Cell<bool>,
     pub osd: OnceCell<flyout::Osd>,
     pub osd_timer: RefCell<Option<glib::SourceId>>,
@@ -78,7 +78,7 @@ impl Qs {
             app: app.clone(), tray: OnceCell::new(), clip_tray: OnceCell::new(), tray_hover: RefCell::default(),
             tray_menu: RefCell::default(), flyout: OnceCell::new(), flyout_pos: Cell::new(None),
             mode: Cell::new("volume"), closing: Cell::new(false), open: Cell::new(""), hidden_at: Cell::new(None),
-            slide_id: RefCell::default(), updating: Cell::new(false), osd: OnceCell::new(),
+            updating: Cell::new(false), osd: OnceCell::new(),
             osd_timer: RefCell::default(), backlight: power::find_backlight(), battery: power::battery_device(),
             last_mode: RefCell::new(None), profiles, pm_note_id: Cell::new(0), pm_note_pending: Cell::new(false),
             pm_open_mode: RefCell::default(), button_pending: Cell::new(false), genmon: RefCell::default(),
