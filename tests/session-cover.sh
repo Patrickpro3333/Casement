@@ -29,6 +29,15 @@ for case in "0 0 ready-at-once ~0.9" "3 0 draws-for-3s ~3.8" "0 3 busy-for-3s ~3
     pkill -f "session-cover-fake desktop"; pkill -f 'while :; do :; done'; wait $DK 2>/dev/null; sleep 0.3
 done
 
+echo "== another desktop picked on the sign-in screen: the cover goes once a window manager other than xfwm4 starts"
+for wm in Openbox Xfwm4; do
+    $C 2>>$ERR
+    "$FAKE" wm $wm 2>>$ERR & WMP=$!; sleep 2
+    echo "$wm: covers 2 s later: $(F count) (want $([ $wm = Xfwm4 ] && echo '1: it waits for the desktop' || echo 0))"
+    kill $WMP; pkill -f "^$C\$"; wait $WMP 2>/dev/null; sleep 0.3
+done
+echo "   $(journalctl -t session-cover --since -10s -o cat --no-pager | grep -o 'another desktop[^)]*' | tail -1)"
+
 echo "== sign-in order: cover first, then the real window manager (xfwm4), then the desktop opens under the cover"
 $C 2>>$ERR
 xfwm4 --display=:7 --compositor=on --sm-client-disable >/dev/null 2>&1 & WM=$!; sleep 1

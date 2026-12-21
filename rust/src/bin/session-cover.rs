@@ -1,4 +1,5 @@
 //! Keeps the sign-in screen's "Welcome" up after the greeter closes, until the XFCE desktop has drawn, then removes it.
+//! Another desktop picked on the sign-in screen (its window manager is not xfwm4) gets no cover: it goes at once.
 //!   session-cover --wait   started by LightDM with each sign-in screen (greeter-setup); waits, and covers the moment
 //!                          the greeter's window is gone, so the spinner never stops
 //!   session-cover          at sign-in (casement-session): covers at once and returns once on screen; quits if --wait
@@ -48,6 +49,17 @@ impl X {
         let mut out = vec![];
         if ok == 0 && !data.is_null() {
             if fmt == 32 { out = unsafe { std::slice::from_raw_parts(data as *const c_ulong, n as usize) }.to_vec(); }
+            unsafe { xlib::XFree(data as *mut _) };
+        }
+        out
+    }
+    /// An 8-bit (text) property's bytes (empty when missing or the window is gone).
+    fn text(&self, w: Window, atom: c_ulong, ty: c_ulong) -> Vec<u8> {
+        let (mut t, mut fmt, mut n, mut rest, mut data) = (0, 0, 0, 0, ptr::null_mut::<c_uchar>());
+        let ok = unsafe { xlib::XGetWindowProperty(self.d, w, atom, 0, 1024, 0, ty, &mut t, &mut fmt, &mut n, &mut rest, &mut data) };
+        let mut out = vec![];
+        if ok == 0 && !data.is_null() {
+            if fmt == 8 { out = unsafe { std::slice::from_raw_parts(data, n as usize) }.to_vec(); }
             unsafe { xlib::XFree(data as *mut _) };
         }
         out
@@ -200,6 +212,12 @@ fn main() {
                                          x.atom("_NET_WM_WINDOW_TYPE_DESKTOP"), x.atom("_NET_WM_WINDOW_TYPE_DOCK"));
     let (cm, opacity, cover) = (x.atom(&format!("_NET_WM_CM_S{s}")), x.atom("_NET_WM_WINDOW_OPACITY"), x.atom("_WIN11_SESSION_COVER"));
     let pid_atom = x.atom("_NET_WM_PID");
+    let (wm_check, wm_name, utf8) = (x.atom("_NET_SUPPORTING_WM_CHECK"), x.atom("_NET_WM_NAME"), x.atom("UTF8_STRING"));
+    // a window manager other than xfwm4 announced itself: not Casement's desktop (another one was picked on the sign-in
+    // screen), whose compositor, desktop and taskbar this cover waits for may never come, so it would stay until LIMIT
+    let other_desktop = || x.prop(x.root, wm_check, xlib::XA_WINDOW).first()
+        .map(|&wm| x.text(wm, wm_name, utf8))
+        .is_some_and(|name| !name.is_empty() && name != b"Xfwm4");
 
     unsafe { xlib::XSelectInput(d, x.root, xlib::SubstructureNotifyMask) };
     if wait {
@@ -279,6 +297,7 @@ fn main() {
 
     let t0 = Instant::now();
     let (mut up, mut done): (Option<f64>, Option<f64>) = (None, None);
+    let mut other = false;
     let (mut last, mut n, mut late, mut worst) = (None::<f64>, 0u64, 0u64, 0.0f64);
     let (mut drew, mut samples) = (0.0f64, Vec::<(f64, f64)>::new()); // when a desktop window last drew; (time, CPU s)
     let mut cm_owner = unsafe { xlib::XGetSelectionOwner(d, cm) };
@@ -314,6 +333,7 @@ fn main() {
         }
         if restack { unsafe { xlib::XRaiseWindow(d, win) }; }
         if done.is_none() && n % 6 == 0 {
+            if up.is_none() && other_desktop() { (other, done) = (true, Some(now)); }
             if desktop_up(&mut watched, &mut cgroup) && up.is_none() { up = Some(now); }
             if up.is_some() {
                 samples.push((now, cpu(&cgroup)));
@@ -360,7 +380,8 @@ fn main() {
                        {n} frames, {late} late, longest gap {:.0} ms",
                       if wait { "greeter-setup" } else { "xprofile" }, on_screen * 1000.0,
                       if wait { "the greeter closed" } else { "start" }, up.unwrap_or(-1.0), done,
-                      if done >= LIMIT { " (time limit)" } else { "" }, worst * 1000.0);
+                      if done >= LIMIT { " (time limit)" } else if other { " (another desktop: not covered)" } else { "" },
+                      worst * 1000.0);
     let msg = CString::new(msg).unwrap();
     unsafe {
         libc::openlog(c"session-cover".as_ptr(), 0, libc::LOG_USER);
