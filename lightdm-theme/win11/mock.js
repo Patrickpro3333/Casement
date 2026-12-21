@@ -2,11 +2,12 @@
 // opened in a normal browser with ?preview. The password "preview" succeeds.
 (function () {
   if (window.lightdm || !/[?&]preview\b/.test(location.search)) return;
-  const users = [{ username: "user", display_name: "User", image: "", session: "casement", logged_in: false }];
+  const q = (k) => new RegExp("[?&]" + k + "\\b").test(location.search);
+  // ?signedin: "User" is already signed in (the lock screen)
+  const users = [{ username: "user", display_name: "User", image: "", session: "casement", logged_in: q("signedin") }];
   if (/[?&]preview=2\b/.test(location.search)) {
     users.push({ username: "guest", display_name: "Guest", image: "", session: "xfce", logged_in: false });
   }
-  const q = (k) => new RegExp("[?&]" + k + "\\b").test(location.search);
   let auths = 0;
   const ld = {
     users, sessions: q("onesession") ? [{ key: "casement", name: "Casement" }]
