@@ -328,7 +328,7 @@ impl Qs {
         add(&menu, "_Desktop", &[], Some(|| { let s = crate::wnck::Screen::get(); s.toggle_showing_desktop(!s.showing_desktop()) }));
         menu.show_all();
         let wa = workarea();
-        let (x, y, w, h) = start_button_rect().unwrap_or((wa.x() + wa.width() / 3, wa.y() + wa.height(), 48, 48));
+        let (x, y, w, h) = start_button_rect().unwrap_or((wa.x(), wa.y() + wa.height(), 48, 48));
         menu.popup_at_rect(&gdk::Window::default_root_window(), &gdk::Rectangle::new(x, y, w, h),
                            gdk::Gravity::NorthWest, gdk::Gravity::SouthWest, None);
         menu.select_first(false);
