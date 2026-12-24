@@ -195,9 +195,12 @@ from_author() {   # what, git repository, its install command
     run git clone -q --depth 1 "$2" "$TMP/${1// /-}" && run bash -c "cd '$TMP/${1// /-}' && $3 >/dev/null" ||
         note "couldn't install the $1 (no internet?): run this installer again later"
 }
-if [[ -d $HOME/.themes/Fluent-round-Dark ]]; then note "Fluent theme: already there"
+# "already there" looks at what each one installs last, not at its folder: an install that was cut short is done again
+FLUENT=$HOME/.themes/Fluent-round-Dark/xfwm4/themerc
+if [[ -f $FLUENT ]]; then note "Fluent theme: already there"
 else from_author "Fluent theme" https://github.com/vinceliuice/Fluent-gtk-theme "./install.sh -c dark --tweaks round -d '$HOME/.themes'"; fi
-if [[ -d $HOME/.local/share/icons/Win11-dark ]]; then note "Win11 icons: already there"
+if [[ -f $FLUENT ]]; then run sed -i 's/^show_app_icon=false/show_app_icon=true/' "$FLUENT"; fi   # it overrides XFCE's setting
+if [[ -L $HOME/.local/share/icons/Win11-dark/status@2x ]]; then note "Win11 icons: already there"
 else from_author "Win11 icons" https://github.com/yeyushengfan258/Win11-icon-theme "./install.sh -d '$HOME/.local/share/icons'"; fi
 if [[ -d $HOME/.local/share/icons/We10XOS-cursors || -d $HOME/.icons/We10XOS-cursors || -d /usr/share/icons/We10XOS-cursors ]]; then
     note "We10XOS cursors: already there"
