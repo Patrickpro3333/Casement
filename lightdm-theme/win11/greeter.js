@@ -116,6 +116,8 @@
     $("uname").classList.toggle("show", nameBoxShown());
     document.querySelectorAll(".user").forEach((el) =>
       el.classList.toggle("current", !!u && el.dataset.username === u.username));
+    const cur = document.querySelector(".user.current");
+    if (cur) cur.scrollIntoView({ block: "nearest" });
     buildDeskMenu();
   }
 

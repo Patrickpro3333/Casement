@@ -127,7 +127,12 @@ impl Qs {
         win.set_keep_above(true);
         win.move_(0, 0);
         win.set_default_size(shot.width(), shot.height());
-        if !crate::sys::xfce() { win.fullscreen(); }
+        // over every monitor: xfwm4 moves any window but a dock onto a single one
+        if crate::sys::xfce() { win.set_type_hint(gdk::WindowTypeHint::Dock); } else {
+            win.realize();
+            if let Some(g) = win.window() { g.set_fullscreen_mode(gdk::FullscreenMode::AllMonitors); }
+            win.fullscreen();
+        }
         let area = gtk::DrawingArea::new();
         area.add_events(gdk::EventMask::BUTTON_PRESS_MASK | gdk::EventMask::BUTTON_RELEASE_MASK | gdk::EventMask::POINTER_MOTION_MASK);
         area.connect_draw(|_, cr| { qs().on_snip_draw(cr); glib::Propagation::Proceed });
@@ -179,7 +184,10 @@ impl Qs {
         let bar = css(gtk::Box::new(gtk::Orientation::Horizontal, 2), &["snip-bar"]);
         bar.set_halign(gtk::Align::Center);
         bar.set_valign(gtk::Align::Start);
-        bar.set_margin_top(12);
+        let main = gdk::Display::default().and_then(|d| d.primary_monitor()).map_or(gdk::Rectangle::new(0, 0, shot.width(), shot.height()), |m| m.geometry());
+        bar.set_margin_top(main.y() + 12);
+        bar.set_margin_start(main.x()); // centred on the main monitor
+        bar.set_margin_end((shot.width() - main.x() - main.width()).max(0));
         let mut buttons = vec![];
         for (mode, tip) in [("rect", "Rectangle"), ("window", "Window"), ("full", "Full screen")] {
             let b = css(gtk::Button::new(), &["snip-btn"]);
