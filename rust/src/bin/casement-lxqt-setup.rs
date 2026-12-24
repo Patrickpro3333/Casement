@@ -155,10 +155,10 @@ fn apply(home: &Path, cfg: &Path, backup: &Path) -> std::io::Result<()> {
     c.put("Mouse", &[("cursor_theme", "We10XOS-cursors"), ("cursor_size", "30")]);
     c.save(&p)?;
 
-    // LXQt's own apps: Win11 icons, Selawik, and a dark palette with the Windows accent
+    // LXQt's own apps: Win11 icons, Selawik, and a dark palette with the Windows accent; the theme is for its Run box
     let p = cfg.join("lxqt/lxqt.conf");
     let mut c = Ini::read(&p);
-    c.put("General", &[("icon_theme", "Casement-Fluent")]);
+    c.put("General", &[("icon_theme", "Casement-Fluent"), ("theme", "dark")]);
     c.put("Qt", &[("style", "Fusion"), ("font", "\"Selawik,10,-1,5,50,0,0,0,0,0\"")]);
     c.put("Palette", &[("window_color", "#202020"), ("base_color", "#2b2b2b"), ("text_color", "#ffffff"),
         ("window_text_color", "#ffffff"), ("highlight_color", ACCENT), ("highlighted_text_color", "#000000"),
