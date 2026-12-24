@@ -47,7 +47,7 @@ button { font: inherit; color: inherit; cursor: default; }
   display: flex; flex-direction: column; align-items: center; width: 360px;
 }
 .avatar { width: 192px; height: 192px; border-radius: 50%; object-fit: cover; }  /* a circle, as Windows shows account pictures */
-#name { margin-top: 18px; font-size: 28px; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.2); }
+#name { margin-top: 18px; white-space: nowrap; /* one line: session-cover knows where the spinner is */ font-size: 28px; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.2); }
 
 .form { display: none; margin-top: 22px; flex-direction: column; align-items: center; min-height: 72px; }
 .form.show { display: flex; }
@@ -107,12 +107,17 @@ button { font: inherit; color: inherit; cursor: default; }
 .btn:focus { outline: 2px solid #fff; outline-offset: 1px; }
 
 /* other users, bottom-left */
-#users { position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 4px; }
+#users {  /* more people than fit: the list scrolls */
+  position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 4px;
+  max-width: calc(50vw - 220px); max-height: calc(100vh - 48px); overflow-y: auto;
+}
 .user {
+  flex: none;
   display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; min-width: 220px;
   border: none; border-radius: 6px; background: transparent; text-align: left; font-size: 15px;
 }
 .user img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user:hover { background: rgba(255, 255, 255, 0.08); }
 .user.current { background: rgba(255, 255, 255, 0.12); }
 

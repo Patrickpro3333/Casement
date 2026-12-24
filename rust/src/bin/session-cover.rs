@@ -4,7 +4,7 @@
 //!                          the greeter's window is gone, so the spinner never stops
 //!   session-cover          at sign-in (casement-session): covers at once and returns once on screen; quits if --wait
 //!                          already covers
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::ffi::CString;
 use std::os::raw::{c_int, c_uchar, c_ulong};
@@ -71,11 +71,11 @@ impl X {
         let mut a: xlib::XWindowAttributes = unsafe { std::mem::zeroed() };
         unsafe { xlib::XGetWindowAttributes(self.d, w, &mut a) != 0 && a.map_state == xlib::IsViewable }
     }
-    /// Covers at least half the screen: the greeter's window.
-    fn big(&self, w: Window) -> bool {
+    /// Where a shown window is (x, y, width, height), if it can fill a monitor: the greeter's window.
+    fn big(&self, w: Window) -> Option<[i32; 4]> {
         let (mut r, mut x, mut y, mut gw, mut gh, mut b, mut dep) = (0, 0, 0, 0, 0, 0, 0);
-        (unsafe { xlib::XGetGeometry(self.d, w, &mut r, &mut x, &mut y, &mut gw, &mut gh, &mut b, &mut dep) != 0 })
-            && gw as i64 * gh as i64 * 2 >= self.w as i64 * self.h as i64
+        let ok = self.viewable(w) && unsafe { xlib::XGetGeometry(self.d, w, &mut r, &mut x, &mut y, &mut gw, &mut gh, &mut b, &mut dep) != 0 };
+        (ok && gw >= 640 && gh >= 480).then_some([x, y, gw as i32, gh as i32])
     }
     fn children(&self) -> Vec<Window> {
         let (mut r, mut p, mut kids, mut n) = (0, 0, ptr::null_mut(), 0);
@@ -206,8 +206,7 @@ fn main() {
     let s = unsafe { xlib::XDefaultScreen(d) };
     let x = unsafe { X { d, root: xlib::XRootWindow(d, s), w: xlib::XDisplayWidth(d, s), h: xlib::XDisplayHeight(d, s),
                          depth: xlib::XDefaultDepth(d, s), black: xlib::XBlackPixel(d, s) } };
-    let (cx, cy) = (x.w / 2, (0.45 * x.h as f64).round_ties_even() as i32 + 112); // the theme's spinner centre
-    let (px, py) = (cx - P / 2, cy - P / 2);
+    let mut at = [0, 0, x.w, x.h]; // where the greeter's window was: on the main monitor
     let (clients, wtype, desk, dock) = (x.atom("_NET_CLIENT_LIST"), x.atom("_NET_WM_WINDOW_TYPE"),
                                          x.atom("_NET_WM_WINDOW_TYPE_DESKTOP"), x.atom("_NET_WM_WINDOW_TYPE_DOCK"));
     let (cm, opacity, cover) = (x.atom(&format!("_NET_WM_CM_S{s}")), x.atom("_NET_WM_WINDOW_OPACITY"), x.atom("_WIN11_SESSION_COVER"));
@@ -222,16 +221,17 @@ fn main() {
     unsafe { xlib::XSelectInput(d, x.root, xlib::SubstructureNotifyMask) };
     if wait {
         unsafe { libc::nice(-10) }; // frames on time while the desktop starts around it (root only)
-        let mut greeter: HashSet<Window> = x.children().into_iter().filter(|&w| x.viewable(w) && x.big(w)).collect();
+        let mut greeter: HashMap<Window, [i32; 4]> = x.children().into_iter().filter_map(|w| Some((w, x.big(w)?))).collect();
         loop {
             let mut e: xlib::XEvent = unsafe { std::mem::zeroed() };
             unsafe { xlib::XNextEvent(d, &mut e) };
             let ty = e.get_type();
             let w = unsafe { match ty { xlib::MapNotify => e.map.window, xlib::ConfigureNotify => e.configure.window,
                                          xlib::DestroyNotify => e.destroy_window.window, _ => 0 } };
-            if (ty == xlib::MapNotify || ty == xlib::ConfigureNotify) && x.viewable(w) && x.big(w) {
-                greeter.insert(w); // (also when it maps small and then grows to full screen)
-            } else if ty == xlib::DestroyNotify && greeter.contains(&w) {
+            if ty == xlib::MapNotify || ty == xlib::ConfigureNotify {
+                if let Some(r) = x.big(w) { greeter.insert(w, r); } // (also when it maps small and then grows to full screen)
+            } else if let (xlib::DestroyNotify, Some(&r)) = (ty, greeter.get(&w)) {
+                at = r;
                 break; // the greeter closed: its last frame is still on screen
             }
         }
@@ -239,6 +239,7 @@ fn main() {
         if other != 0 && x.viewable(other) { return; } // the --wait cover is already up
     }
     let t_start = Instant::now();
+    let (px, py) = (at[0] + at[2] / 2 - P / 2, at[1] + (0.45 * at[3] as f64).round_ties_even() as i32 + 112 - P / 2); // the theme's spinner
 
     // The greeter's last frame is still on screen (the root window has no background), so copy it
     let pix = unsafe { xlib::XCreatePixmap(d, x.root, x.w as u32, x.h as u32, x.depth as u32) };
@@ -246,9 +247,9 @@ fn main() {
     gcv.subwindow_mode = xlib::IncludeInferiors;
     let gc = unsafe { xlib::XCreateGC(d, pix, xlib::GCSubwindowMode as c_ulong, &mut gcv) };
     unsafe { xlib::XCopyArea(d, x.root, pix, gc, 0, 0, x.w as u32, x.h as u32, 0, 0) };
-    if x.pixels(pix, 0, x.h / 2, x.w, 1).iter().max().copied().unwrap_or(0) < 16 {
+    if x.pixels(pix, at[0], at[1] + at[3] / 2, at[2], 1).iter().max().copied().unwrap_or(0) < 16 {
         // nothing there (black): show the frosted background instead, so the screen is not black
-        if let Some(mut img) = frosted(x.w, x.h) { x.put(pix, gc, 0, 0, x.w, x.h, &mut img); }
+        if let Some(mut img) = frosted(at[2], at[3]) { x.put(pix, gc, at[0], at[1], at[2], at[3], &mut img); }
     }
     let bg = ring_background(&x.pixels(pix, px, py, P, P));
 

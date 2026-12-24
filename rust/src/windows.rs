@@ -1,7 +1,7 @@
 //! Task View, the sign-out screen, Alt+Tab, Win+arrow snapping with Snap assist, minimize all,
 //! and desktops.
 
-use crate::flyout::{css, rgba_window, workarea};
+use crate::flyout::{css, rgba_window, workarea, workarea_at};
 use crate::wnck::{self, Screen, Window};
 use crate::{motion, qs, sys, x, Qs};
 use gtk::gdk_pixbuf::InterpType;
@@ -28,7 +28,7 @@ struct Signout { win: gtk::Window, list: gtk::Box, cancel: gtk::Button, corner: 
 pub struct Card { pub button: gtk::Button, live: Option<(Window, gtk::Image, i32, i32)> }
 struct AltTab { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
                 grab_tries: Cell<u32>, live_next: Cell<usize>, per_row: usize }
-struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, index: Cell<usize> }
+struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, area: Rect, index: Cell<usize> }
 
 const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels (at most: smaller when more cards share a row)
 const AT_PER_ROW: usize = 5;   // Alt+Tab: up to this many windows in one row; more continue on the next rows
@@ -59,15 +59,19 @@ fn workspace_windows(include_minimized: bool) -> Vec<Window> {
 /// Where the shown windows are, top of the stack first (the Snipping Tool's window mode).
 pub fn shown_rects() -> Vec<Rect> { workspace_windows(false).iter().rev().map(visible_rect).collect() }
 
-fn work_area() -> Rect { let wa = workarea(); (wa.x(), wa.y(), wa.width(), wa.height()) }
+/// The free area of the monitor a window is on.
+fn work_area(w: &Window) -> Rect {
+    let (x, y, ww, hh) = visible_rect(w);
+    let wa = workarea_at(x + ww / 2, y + hh / 2);
+    (wa.x(), wa.y(), wa.width(), wa.height())
+}
 
-pub fn snap_zones() -> Vec<(&'static str, Rect)> {
-    let (x, y, w, h) = work_area();
+pub fn snap_zones((x, y, w, h): Rect) -> Vec<(&'static str, Rect)> {
     let (hw, hh) = (w / 2, h / 2);
     vec![("left", (x, y, hw, h)), ("right", (x + hw, y, w - hw, h)), ("tl", (x, y, hw, hh)),
          ("tr", (x + hw, y, w - hw, hh)), ("bl", (x, y + hh, hw, h - hh)), ("br", (x + hw, y + hh, w - hw, h - hh))]
 }
-fn zone(name: &str) -> Rect { snap_zones().into_iter().find(|z| z.0 == name).unwrap().1 }
+fn zone(name: &str, area: Rect) -> Rect { snap_zones(area).into_iter().find(|z| z.0 == name).unwrap().1 }
 
 /// Where a window is on screen, without the invisible shadow margin that apps drawing their own
 /// title bar keep around themselves.
@@ -110,7 +114,7 @@ pub fn zone_of(r: Rect, zones: &[(&'static str, Rect)]) -> &'static str {
 }
 
 fn snap_zone(w: &Window) -> &'static str {
-    if w.is_maximized() { "max" } else { zone_of(visible_rect(w), &snap_zones()) }
+    if w.is_maximized() { "max" } else { zone_of(visible_rect(w), &snap_zones(work_area(w))) }
 }
 
 fn set_selected(cards: &[Card], i: usize) {
@@ -209,7 +213,7 @@ impl Qs {
         if windows.is_empty() { fl.add(&css(gtk::Label::new(Some("No open windows on this desktop")), &["tv-empty"])); }
         // lay cards out in full rows (otherwise GTK sizes the window for one column and it grows past
         // the screen), and scroll if there are many; no wider than the cards, or fewer than 4 sit off-centre
-        let per_line = windows.len().clamp(1, 4) as u32;
+        let per_line = (windows.len() as i32).min((wa.width() - 100) / 340).clamp(1, 4) as u32;
         fl.set_max_children_per_line(per_line);
         fl.set_min_children_per_line(per_line);
         unfocus_children(&fl);
@@ -391,6 +395,7 @@ impl Qs {
         win.show_all();
         menu.hide();
         status.hide();
+        win.set_focus(None::<&gtk::Widget>); // GTK chose a button of the hidden menu, where the arrow keys lead nowhere
         if !crate::sys::xfce() { win.fullscreen(); }
         motion::open(&win, None);
         win.present();
@@ -593,7 +598,7 @@ impl Qs {
         let screen = Screen::get();
         screen.force_update();
         let Some(w) = screen.active_window().filter(|w| is_task(w, true)) else { return };
-        let cur = snap_zone(&w);
+        let (cur, area) = (snap_zone(&w), work_area(&w));
         let Some(target) = snap_move(direction, cur) else { return };
         let xid = w.xid() as u64;
         if cur == "normal" && target != "minimize" { self.wn.snap_saved.borrow_mut().insert(xid, visible_rect(&w)); }
@@ -603,11 +608,11 @@ impl Qs {
             "restore" => {
                 let saved = self.wn.snap_saved.borrow_mut().remove(&xid);
                 if cur == "max" { return w.unmaximize(); }
-                let (x, y, ww, hh) = work_area();
+                let (x, y, ww, hh) = area;
                 place_window(&w, saved.unwrap_or((x + ww / 5, y + hh / 7, ww * 3 / 5, hh * 5 / 7)));
             }
             _ => {
-                let rect = zone(target);
+                let rect = zone(target, area);
                 if cur == "max" {
                     w.unmaximize();
                     let w = w.clone();
@@ -627,8 +632,9 @@ impl Qs {
     fn show_snap_assist(&self, snapped: &Window, side: &'static str) {
         self.close_snap_assist();
         let others: Vec<Window> = workspace_windows(true).into_iter().rev().filter(|w| w != snapped).collect();
-        if others.is_empty() || others.iter().any(|w| !w.is_minimized() && snap_zone(w) == side) { return; }
-        let (x, y, ww, hh) = zone(side);
+        let area = work_area(snapped);
+        if others.is_empty() || others.iter().any(|w| !w.is_minimized() && snap_zone(w) == side && work_area(w) == area) { return; }
+        let (x, y, ww, hh) = zone(side, area);
         let win = self.popup_window("Snap assist", "sa-window");
         win.set_resizable(false);
         win.set_size_request(ww, hh);
@@ -655,7 +661,7 @@ impl Qs {
         motion::open(&win, None);
         win.show_all();
         win.present_with_time(self.xtime());
-        *self.wn.sa.borrow_mut() = Some(SnapAssist { win, windows: others, cards, side, index: Cell::new(0) });
+        *self.wn.sa.borrow_mut() = Some(SnapAssist { win, windows: others, cards, side, area, index: Cell::new(0) });
     }
 
     fn on_snap_assist_key(&self, e: &gdk::EventKey) {
@@ -677,7 +683,7 @@ impl Qs {
     }
 
     fn on_snap_assist_pick(&self, i: usize) {
-        let Some((w, side)) = self.wn.sa.borrow().as_ref().map(|s| (s.windows[i].clone(), s.side)) else { return };
+        let Some((w, rect)) = self.wn.sa.borrow().as_ref().map(|s| (s.windows[i].clone(), zone(s.side, s.area))) else { return };
         self.close_snap_assist();
         let ts = self.xtime();
         if w.is_minimized() { w.unminimize(ts); }
@@ -685,7 +691,7 @@ impl Qs {
         let delay = if w.is_maximized() { 90 } else { 30 };
         if w.is_maximized() { w.unmaximize(); }
         let wc = w.clone();
-        glib::timeout_add_local_once(Duration::from_millis(delay), move || place_window(&wc, zone(side)));
+        glib::timeout_add_local_once(Duration::from_millis(delay), move || place_window(&wc, rect));
         w.activate(ts);
     }
 

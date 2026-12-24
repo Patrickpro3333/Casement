@@ -1,6 +1,6 @@
 //! Clipboard history (Win+V). Kept in memory only, like Windows: it is gone after a restart.
 
-use crate::flyout::{css, workarea};
+use crate::flyout::{css, workarea_at};
 use crate::wnck::{Screen, Window};
 use crate::{motion, qs, sys, x, Qs};
 use gtk::gdk_pixbuf::{InterpType, Pixbuf};
@@ -116,7 +116,7 @@ impl Qs {
         win.set_size_request(360, 460);
         let (px, py) = gdk::Display::default().and_then(|d| d.default_seat()).and_then(|s| s.pointer())
             .map(|p| { let (_, x, y) = p.position(); (x, y) }).unwrap_or((0, 0));
-        let wa = workarea();
+        let wa = workarea_at(px, py);
         let pos = ((px - 180).min(wa.x() + wa.width() - 372).max(wa.x() + 12),
                    (py + 12).min(wa.y() + wa.height() - 472).max(wa.y() + 12)); // 12 px from every screen edge
         win.move_(pos.0, pos.1);

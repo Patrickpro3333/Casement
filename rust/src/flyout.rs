@@ -56,6 +56,11 @@ pub fn workarea() -> gdk::Rectangle {
     d.primary_monitor().or_else(|| d.monitor(0)).map(|m| m.workarea()).unwrap_or_else(|| gdk::Rectangle::new(0, 0, 1280, 1024))
 }
 
+/// The free area of the monitor a point is on.
+pub fn workarea_at(x: i32, y: i32) -> gdk::Rectangle {
+    gdk::Display::default().and_then(|d| d.monitor_at_point(x, y)).map_or_else(workarea, |m| m.workarea())
+}
+
 fn margins(w: &impl IsA<gtk::Widget>, side: i32) { w.set_margin_start(side); w.set_margin_end(side); }
 
 impl Qs {
