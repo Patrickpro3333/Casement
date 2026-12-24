@@ -27,7 +27,7 @@ struct Signout { win: gtk::Window, list: gtk::Box, cancel: gtk::Button, corner: 
                  status: gtk::Box, status_label: gtk::Label }
 pub struct Card { pub button: gtk::Button, live: Option<(Window, gtk::Image, i32, i32)> }
 struct AltTab { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
-                grab_tries: Cell<u32>, live_next: Cell<usize>, scroll: gtk::ScrolledWindow, rows: gtk::Box, per_row: usize }
+                grab_tries: Cell<u32>, live_next: Cell<usize>, per_row: usize }
 struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, index: Cell<usize> }
 
 const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels (at most: smaller when more cards share a row)
@@ -117,6 +117,19 @@ fn set_selected(cards: &[Card], i: usize) {
     for (n, c) in cards.iter().enumerate() {
         let ctx = c.button.style_context();
         if n == i { ctx.add_class("at-selected") } else { ctx.remove_class("at-selected") }
+    }
+    if let Some(c) = cards.get(i) { keep_in_view(&c.button); }
+}
+
+/// A list longer than its window scrolls: brings the card chosen with the keyboard into view.
+pub fn keep_in_view(card: &gtk::Button) {
+    let Some(view) = card.ancestor(gtk::Viewport::static_type()).and_then(|v| v.downcast::<gtk::Viewport>().ok()) else { return };
+    let Some((x, y)) = view.child().and_then(|c| card.translate_coordinates(&c, 0, 0)) else { return };
+    let size = card.allocation();
+    for (adj, at, len) in [(view.hadjustment(), x, size.width()), (view.vadjustment(), y, size.height())] {
+        let Some(adj) = adj else { continue };
+        let (at, len, page) = (at as f64, len as f64, adj.page_size());
+        if at < adj.value() { adj.set_value(at) } else if at + len > adj.value() + page { adj.set_value(at + len - page) }
     }
 }
 
@@ -378,7 +391,7 @@ impl Qs {
         win.show_all();
         menu.hide();
         status.hide();
-        win.fullscreen();
+        if !crate::sys::xfce() { win.fullscreen(); }
         motion::open(&win, None);
         win.present();
         *self.wn.signout.borrow_mut() = Some(Signout { win, list, cancel, corner, menu, status, status_label });
@@ -437,7 +450,7 @@ impl Qs {
         motion::open(&win, None); // fades in; closing is instant, as in Windows
         win.show_all();
         *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
-                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), scroll, rows, per_row });
+                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), per_row });
         glib::idle_add_local_once(move || qs().alttab_set(index)); // once laid out: scroll the selected card into view
         glib::timeout_add_local(Duration::from_millis(15), || qs().alttab_grab());
         let w = win.clone();
@@ -473,15 +486,6 @@ impl Qs {
         if let Some(a) = self.wn.alttab.borrow().as_ref() {
             a.index.set(i);
             set_selected(&a.cards, i);
-            // rows taller (or a row wider) than the screen scroll: keep the selected card in view
-            let card = &a.cards[i].button;
-            if let Some((x, y)) = card.translate_coordinates(&a.rows, 0, 0) {
-                let size = card.allocation();
-                for (adj, at, len) in [(a.scroll.hadjustment(), x, size.width()), (a.scroll.vadjustment(), y, size.height())] {
-                    let (at, len, page) = (at as f64, len as f64, adj.page_size());
-                    if at < adj.value() { adj.set_value(at) } else if at + len > adj.value() + page { adj.set_value(at + len - page) }
-                }
-            }
         }
     }
 
