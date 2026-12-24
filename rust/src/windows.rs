@@ -534,7 +534,11 @@ impl Qs {
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_max_width_chars(26);
         head.pack_start(&title, true, true, 0);
-        if close { head.pack_end(&close_button(&card, w), false, false, 0); }
+        if close {
+            let x = close_button(&card, w);
+            x.set_can_focus(false); // the switcher has its own keys; GTK drew its focus outline around the first X
+            head.pack_end(&x, false, false, 0);
+        }
         bx.pack_start(&head, false, false, 0);
         let (_, _, gw, gh) = w.client_geometry();
         let tw = if gh > 0 { (th * 29 / 15).min((th as f64 * gw as f64 / gh as f64) as i32).max(th * 11 / 15) }

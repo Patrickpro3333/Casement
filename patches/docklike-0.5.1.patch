@@ -269,7 +269,7 @@ index 6256084..eee7e5f 100644
  }
  
 diff --git a/src/GroupMenuItem.cpp b/src/GroupMenuItem.cpp
-index d4f828f..84056ba 100644
+index d4f828f..82d99c5 100644
 --- a/src/GroupMenuItem.cpp
 +++ b/src/GroupMenuItem.cpp
 @@ -19,6 +19,8 @@
@@ -281,7 +281,15 @@ index d4f828f..84056ba 100644
  #endif
  
  #include "GroupMenuItem.hpp"
-@@ -102,6 +104,16 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
+@@ -53,6 +55,7 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
+ 	gtk_label_set_xalign(mLabel, 0);
+ 	gtk_label_set_ellipsize(mLabel, PANGO_ELLIPSIZE_END);
+ 	gtk_label_set_width_chars(mLabel, 26);
++	gtk_widget_set_hexpand(GTK_WIDGET(mLabel), true); // Win11: a wide preview leaves the icon at the left edge
+ 	gtk_widget_show(GTK_WIDGET(mLabel));
+ 	gtk_grid_attach(mGrid, GTK_WIDGET(mLabel), 1, 0, 1, 1);
+ 
+@@ -102,6 +105,16 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
  		}),
  		this);
  
@@ -298,7 +306,7 @@ index d4f828f..84056ba 100644
  	g_signal_connect(G_OBJECT(mItem), "enter-notify-event",
  		G_CALLBACK(+[](GtkWidget* widget, GdkEventCrossing* event, GroupMenuItem* me) {
  			if (event->state & GDK_BUTTON1_MASK)
-@@ -131,6 +143,14 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
+@@ -131,6 +144,14 @@ GroupMenuItem::GroupMenuItem(GroupWindow* groupWindow)
  GroupMenuItem::~GroupMenuItem()
  {
  	mPreviewTimeout.stop();
@@ -313,7 +321,7 @@ index d4f828f..84056ba 100644
  	g_object_unref(mItem);
  }
  
-@@ -171,8 +191,106 @@ void GroupMenuItem::updateIcon()
+@@ -171,8 +192,111 @@ void GroupMenuItem::updateIcon()
  	}
  }
  
@@ -406,7 +414,12 @@ index d4f828f..84056ba 100644
 +		if (Settings::previewScale)
 +			scale = Settings::previewScale;
 +		gint sf = gtk_widget_get_scale_factor(GTK_WIDGET(mPreview));
-+		int tw = MAX(1, (int)(mKept[4] * scale * sf)), th = MAX(1, (int)(mKept[5] * scale * sf));
++		// as in Windows, every window fits the box a full-screen one gets, so small ones aren't tiny; none is enlarged
++		GdkRectangle mon;
++		gdk_monitor_get_geometry(gdk_display_get_monitor_at_window(Plugin::mDisplay,
++			gtk_widget_get_window(mGroupWindow->mGroup->mButton)), &mon);
++		scale = MIN(1.0, MIN(mon.width * scale * sf / MAX(1, mKept[4]), mon.height * scale * sf / MAX(1, mKept[5])));
++		int tw = MAX(1, (int)(mKept[4] * scale + 0.5)), th = MAX(1, (int)(mKept[5] * scale + 0.5));
 +		gdk_x11_display_error_trap_push(Plugin::mDisplay);
 +		cairo_surface_t* img = shrinkKept(gdk_x11_display_get_xdisplay(Plugin::mDisplay), mKeptPixmap,
 +			(Visual*)mKeptVisual, mKept, tw, th);

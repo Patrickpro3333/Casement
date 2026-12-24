@@ -59,7 +59,7 @@ pub fn sym_pixbuf(name: &str, size: i32) -> Option<gtk::gdk_pixbuf::Pixbuf> {
 
 fn clear(c: &impl IsA<gtk::Container>) { for ch in c.children() { unsafe { ch.destroy() } } }
 
-fn label(text: &str, chars: i32) -> gtk::Label {
+pub fn label(text: &str, chars: i32) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
     l.set_xalign(0.0);
     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
