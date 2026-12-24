@@ -14,7 +14,7 @@ type Rect = (i32, i32, i32, i32);
 
 #[derive(Default)]
 pub struct State {
-    taskview: RefCell<Option<gtk::Window>>,
+    taskview: RefCell<Option<(gtk::Window, gtk::FlowBox)>>,
     signout: RefCell<Option<Signout>>,
     alttab: RefCell<Option<AltTab>>,
     sa: RefCell<Option<SnapAssist>>,
@@ -54,6 +54,15 @@ fn workspace_windows(include_minimized: bool) -> Vec<Window> {
     screen.force_update();
     screen.windows_stacked().into_iter()
         .filter(|w| is_task(w, true) && on_desktop(w, &screen) && (include_minimized || !w.is_minimized())).collect()
+}
+
+/// The shown windows Win+M and Show desktop can hide (some dialogs can't be minimized).
+fn hideable() -> Vec<Window> { workspace_windows(false).into_iter().filter(Window::can_minimize).collect() }
+
+/// What Win+Shift+M brings back once `now` is hidden too: windows opened since the last press join the ones still
+/// hidden; one brought back by hand in between starts a new list.
+fn hidden_list(before: &[u64], now: &[u64]) -> Vec<u64> {
+    if now.iter().any(|x| before.contains(x)) { now.to_vec() } else { [before, now].concat() }
 }
 
 /// Where the shown windows are, top of the stack first (the Snipping Tool's window mode).
@@ -125,6 +134,13 @@ fn set_selected(cards: &[Card], i: usize) {
     if let Some(c) = cards.get(i) { keep_in_view(&c.button); }
 }
 
+/// For a small button inside a card that is a button too: GTK shows the card's click area last, on top of the small
+/// one's, so every click went to the card.
+pub fn raise_in(card: &gtk::Button, inner: &gtk::Button) {
+    let inner = inner.clone();
+    card.connect_map(move |_| if let Some(w) = inner.event_window() { w.raise(); });
+}
+
 /// A list longer than its window scrolls: brings the card chosen with the keyboard into view.
 pub fn keep_in_view(card: &gtk::Button) {
     let Some(view) = card.ancestor(gtk::Viewport::static_type()).and_then(|v| v.downcast::<gtk::Viewport>().ok()) else { return };
@@ -172,12 +188,12 @@ impl Qs {
 
     // ---------- Task View ----------
     pub fn toggle_taskview(&self) {
-        if self.wn.taskview.borrow().as_ref().is_some_and(|w| w.is_visible()) { self.close_taskview(); }
+        if self.wn.taskview.borrow().as_ref().is_some_and(|t| t.0.is_visible()) { self.close_taskview(); }
         else { self.show_taskview(); }
     }
 
     fn close_taskview(&self) {
-        if let Some(w) = self.wn.taskview.borrow_mut().take() {
+        if let Some((w, _)) = self.wn.taskview.borrow_mut().take() {
             taskbar_box("launcher-31", false);
             motion::close(&w, |w| unsafe { w.destroy() });
         }
@@ -211,16 +227,7 @@ impl Qs {
         fl.set_row_spacing(18);
         fl.set_halign(gtk::Align::Center);
         fl.set_valign(gtk::Align::Center);
-        let windows: Vec<Window> = screen.windows_stacked().into_iter().rev()
-            .filter(|w| is_task(w, false) && on_desktop(w, &screen)).collect();
-        for w in &windows { fl.add(&self.taskview_card(w)); }
-        if windows.is_empty() { fl.add(&css(gtk::Label::new(Some("No open windows on this desktop")), &["tv-empty"])); }
-        // lay cards out in full rows (otherwise GTK sizes the window for one column and it grows past
-        // the screen), and scroll if there are many; no wider than the cards, or fewer than 4 sit off-centre
-        let per_line = (windows.len() as i32).min((wa.width() - 100) / 340).clamp(1, 4) as u32;
-        fl.set_max_children_per_line(per_line);
-        fl.set_min_children_per_line(per_line);
-        unfocus_children(&fl);
+        self.fill_taskview(&fl);
         let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         scroll.add(&fl);
@@ -236,10 +243,27 @@ impl Qs {
         }
         outer.pack_end(&desks, false, false, 0);
         win.add(&outer);
-        *self.wn.taskview.borrow_mut() = Some(win.clone());
+        *self.wn.taskview.borrow_mut() = Some((win.clone(), fl));
         motion::open(&win, None);
         win.show_all();
         win.present();
+    }
+
+    /// Task View's cards; done again when one of its windows closes.
+    fn fill_taskview(&self, fl: &gtk::FlowBox) {
+        for c in fl.children() { unsafe { c.destroy() } }
+        let screen = Screen::get();
+        let windows: Vec<Window> = screen.windows_stacked().into_iter().rev()
+            .filter(|w| is_task(w, false) && on_desktop(w, &screen)).collect();
+        for w in &windows { fl.add(&self.taskview_card(w)); }
+        if windows.is_empty() { fl.add(&css(gtk::Label::new(Some("No open windows on this desktop")), &["tv-empty"])); }
+        // lay cards out in full rows (otherwise GTK sizes the window for one column and it grows past
+        // the screen), and scroll if there are many; no wider than the cards, or fewer than 4 sit off-centre
+        let per_line = (windows.len() as i32).min((workarea().width() - 100) / 340).clamp(1, 4) as u32;
+        fl.set_max_children_per_line(per_line);
+        fl.set_min_children_per_line(per_line);
+        unfocus_children(fl);
+        fl.show_all();
     }
 
     fn taskview_card(&self, w: &Window) -> gtk::Button {
@@ -252,11 +276,9 @@ impl Qs {
         title.set_max_width_chars(28);
         let close = css(gtk::Button::new(), &["tv-close"]);
         close.add(&gtk::Image::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu));
-        let (wc, cc) = (w.clone(), card.clone());
-        close.connect_clicked(move |_| {
-            wc.close(qs().xtime());
-            if let Some(p) = cc.parent() { unsafe { p.destroy() } }
-        });
+        let wc = w.clone();
+        close.connect_clicked(move |_| wc.close(qs().xtime())); // its card goes once it has closed: the app may ask to save first
+        raise_in(&card, &close);
         head.pack_start(&gtk::Image::from_pixbuf(w.mini_icon().as_ref()), false, false, 0);
         head.pack_start(&title, true, true, 0);
         head.pack_end(&close, false, false, 0);
@@ -280,7 +302,12 @@ impl Qs {
 
     // ---------- sign-out screen (like Windows 11's Ctrl+Alt+Del screen) ----------
     pub fn toggle_signout(&self) {
-        if self.wn.signout.borrow().is_some() { self.close_signout() } else { self.show_signout() }
+        let busy = self.wn.signout.borrow().as_ref().map(|s| s.status.is_visible());
+        match busy {
+            None => self.show_signout(),
+            Some(false) => self.close_signout(),
+            Some(true) => {} // "Signing out": stays until the session ends, or gives up (signout_status)
+        }
     }
 
     fn close_signout(&self) {
@@ -321,6 +348,7 @@ impl Qs {
             if close { q.close_signout(); }
             glib::Propagation::Stop
         });
+        win.connect_delete_event(|_, _| { qs().toggle_signout(); glib::Propagation::Stop }); // Alt+F4
         let overlay = gtk::Overlay::new();
         // the options, centred
         let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -456,11 +484,10 @@ impl Qs {
         panel.add(&scroll);
         win.add(&panel);
         set_selected(&cards, index);
-        motion::open(&win, None); // fades in; closing is instant, as in Windows
-        win.show_all();
+        win.show_all(); // no fade: it would show what is behind the frame
         *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
                                                      grab_tries: Cell::new(0), live_next: Cell::new(0), per_row });
-        glib::idle_add_local_once(move || qs().alttab_set(index)); // once laid out: scroll the selected card into view
+        glib::idle_add_local_once(|| qs().alttab_move(0)); // once laid out: scroll the selected card into view (Tab may have moved it already)
         glib::timeout_add_local(Duration::from_millis(15), || qs().alttab_grab());
         let w = win.clone();
         glib::timeout_add_local(Duration::from_millis(50), move || qs().alttab_live(&w));
@@ -584,7 +611,15 @@ impl Qs {
             x::keep_picture(w.xid());
         }
         screen.connect_window("window-opened", track);
-        screen.connect_window("window-closed", |w| x::forget_picture(w.xid()));
+        screen.connect_window("window-closed", |w| {
+            x::forget_picture(w.xid());
+            if !is_task(w, false) { return; }
+            glib::idle_add_local_once(|| {
+                let q = qs();
+                let cards = q.wn.taskview.borrow().as_ref().map(|t| t.1.clone());
+                if let Some(fl) = cards { q.fill_taskview(&fl); }
+            });
+        });
         screen.connect_changed("active-window-changed", || {
             if let Some(w) = Screen::get().active_window() { x::keep_picture(w.xid()); }
         });
@@ -707,21 +742,19 @@ impl Qs {
     // ---------- Win+M, Win+Shift+M, Win+Home ----------
     pub fn minimize_all(&self, except_active: bool) {
         let active = Screen::get().active_window();
-        let wins: Vec<Window> = workspace_windows(false).into_iter().filter(|w| !(except_active && Some(w) == active.as_ref())).collect();
+        let wins: Vec<Window> = hideable().into_iter().filter(|w| !(except_active && Some(w) == active.as_ref())).collect();
         if except_active && wins.is_empty() && !self.wn.min_saved.borrow().is_empty() {
             return self.restore_minimized(); // Win+Home again brings them back
         }
         for w in &wins { w.minimize(); }
-        *self.wn.min_saved.borrow_mut() = wins.iter().map(|w| w.xid() as u64).collect();
+        let now: Vec<u64> = wins.iter().map(|w| w.xid() as u64).collect();
+        let mut saved = self.wn.min_saved.borrow_mut();
+        *saved = hidden_list(&saved, &now);
     }
 
     /// The taskbar's far-right button: hides every window, and brings them back on the next press.
     pub fn show_desktop(&self) {
-        let screen = Screen::get();
-        screen.force_update();
-        let all = screen.windows();
-        let hidden = self.wn.min_saved.borrow().iter().any(|xid| all.iter().any(|w| w.xid() as u64 == *xid && w.is_minimized()));
-        if hidden { self.restore_minimized() } else { self.minimize_all(false) }
+        if hideable().is_empty() { self.restore_minimized() } else { self.minimize_all(false) }
     }
 
     pub fn restore_minimized(&self) {
@@ -780,6 +813,12 @@ mod tests {
         assert_eq!(snap_move("up", "bl"), Some("left"));
         assert_eq!(snap_move("down", "normal"), Some("minimize"));
         assert_eq!(snap_move("up", "max"), None);
+    }
+    #[test]
+    fn win_m_again_forgets_nothing() {
+        assert_eq!(hidden_list(&[1, 2], &[]), [1, 2]);        // nothing left to hide: the same ones come back
+        assert_eq!(hidden_list(&[1, 2], &[3]), [1, 2, 3]);    // a window opened since joins them
+        assert_eq!(hidden_list(&[1, 2], &[2]), [2]);          // 2 was brought back by hand: 1 was left hidden on purpose
     }
     #[test]
     fn zones() {

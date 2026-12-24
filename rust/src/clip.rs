@@ -211,6 +211,7 @@ impl Qs {
             delete.connect_clicked(move |_| qs().clip_delete(i));
             row.pack_end(&delete, false, false, 0);
             card.add(&row);
+            crate::windows::raise_in(&card, &delete);
             card.connect_clicked(move |_| qs().clip_paste(i));
             u.list.pack_start(&card, false, false, 0);
             u.cards.borrow_mut().push(card);

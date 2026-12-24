@@ -213,6 +213,7 @@ impl Qs {
             if e.keyval() == gdk::keys::constants::Escape { qs().close_snip(); }
             glib::Propagation::Stop
         });
+        win.connect_delete_event(|_, _| { qs().close_snip(); glib::Propagation::Stop }); // Alt+F4
         let ts = self.xtime();
         *self.sn.snip.borrow_mut() = Some(Snip { win: win.clone(), area, shot, rects, mode: Cell::new("rect"),
                                                  start: Cell::new(None), sel: Cell::new(None), buttons });
@@ -312,7 +313,7 @@ impl Qs {
         add(&menu, "_Task Manager", &["xfce4-taskmanager"], None);
         add(&menu, "Setti_ngs", &["xfce4-settings-manager"], None);
         add(&menu, "File _Explorer", &["thunar"], None);
-        add(&menu, "_Search", &[], Some(|| qs().toggle_start()));
+        add(&menu, "_Search", &[], Some(|| qs().toggle_search()));
         add(&menu, "_Run", &["xfce4-appfinder", "-c"], None);
         sep(&menu);
         let power = gtk::MenuItem::with_mnemonic("Sh_ut down or sign out");

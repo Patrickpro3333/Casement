@@ -46,6 +46,7 @@ pub struct Qs {
     pub open: Cell<&'static str>,
     pub hidden_at: Cell<Option<Instant>>,
     pub updating: Cell<bool>,
+    pub bright_set: Cell<Option<Instant>>, // when the brightness slider last moved
     pub osd: OnceCell<flyout::Osd>,
     pub osd_timer: RefCell<Option<glib::SourceId>>,
     // battery, brightness and power modes
@@ -78,7 +79,7 @@ impl Qs {
             app: app.clone(), tray: OnceCell::new(), clip_tray: OnceCell::new(), tray_hover: RefCell::default(),
             tray_menu: RefCell::default(), flyout: OnceCell::new(), flyout_pos: Cell::new(None),
             mode: Cell::new("volume"), closing: Cell::new(false), open: Cell::new(""), hidden_at: Cell::new(None),
-            updating: Cell::new(false), osd: OnceCell::new(),
+            updating: Cell::new(false), bright_set: Cell::new(None), osd: OnceCell::new(),
             osd_timer: RefCell::default(), backlight: power::find_backlight(), battery: power::battery_device(),
             last_mode: RefCell::new(None), profiles, pm_note_id: Cell::new(0), pm_note_pending: Cell::new(false),
             pm_open_mode: RefCell::default(), button_pending: Cell::new(false), genmon: RefCell::default(),
@@ -130,6 +131,9 @@ impl Qs {
         q.refresh_tray();
         q.refresh_battery();
         q.refresh_brightness();
+        q.watch_brightness();
+        // if this app ended with one of them open, the taskbar still shows it as open
+        for b in ["launcher-32", "launcher-22", "launcher-31", "overflow"] { tray::taskbar_box(b, false); }
         flyout::watch_pulse();
         sys::boost_priority();
         glib::idle_add_local_once(|| qs().prebuild_start());

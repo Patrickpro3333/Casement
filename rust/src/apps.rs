@@ -156,7 +156,6 @@ pub fn watch_app_usage() {
     screen.connect_window("window-closed", |w| { SHOWN.with_borrow_mut(|s| s.remove(&(w.xid() as u64))); });
 }
 
-/// How Windows 11 dates Recommended files: 5m ago, 3h ago, Yesterday at 9:41 PM, Dec 10.
 /// How Windows' Recent searches dates an app: Just now, 5 minutes ago, 6 hours ago, 1 day ago, 8 days ago.
 pub fn ago_text(secs: i64) -> String {
     let (n, unit) = match secs.max(0) {
@@ -188,6 +187,7 @@ pub fn hide_from_recent(did: &str) {
     }
 }
 
+/// How Windows 11 dates Recommended files: 5m ago, 3h ago, Yesterday at 9:41 PM (or 21:41, as the region writes it), Dec 10.
 pub fn when_text(ts: i64, now: &glib::DateTime) -> String {
     let ago = (now.to_unix() - ts).max(0);
     if ago < 60 { return "Just now".into(); }
@@ -195,7 +195,9 @@ pub fn when_text(ts: i64, now: &glib::DateTime) -> String {
     let Ok(t) = glib::DateTime::from_unix_local(ts) else { return String::new() };
     let same = |a: &glib::DateTime, b: &glib::DateTime| a.year() == b.year() && a.day_of_year() == b.day_of_year();
     if same(&t, now) { return format!("{}h ago", ago / 3600); }
-    let clock = t.format("%-I:%M %p").map(|s| s.to_string()).unwrap_or_default();
+    let f = |s: &str| t.format(s).map(|s| s.to_string()).unwrap_or_default();
+    let ampm = f("%p"); // empty in many regions, and unused in some that have it
+    let clock = if !ampm.is_empty() && f("%X").contains(&ampm) { f("%-I:%M %p") } else { f("%H:%M") };
     if now.add_days(-1).is_ok_and(|y| same(&t, &y)) { return format!("Yesterday at {clock}"); }
     t.format("%b %-d").map(|s| s.to_string()).unwrap_or_default()
 }
@@ -290,7 +292,8 @@ mod tests {
         assert_eq!(when_text(now.to_unix() - 30, &now), "Just now");
         assert_eq!(when_text(now.to_unix() - 300, &now), "5m ago");
         let y = now.add_days(-1).unwrap().to_unix();
-        assert!(when_text(y, &now).starts_with("Yesterday at "));
+        let clock = now.format("%H:%M").unwrap(); // tests run in the C region, which writes 24-hour times
+        assert_eq!(when_text(y, &now), format!("Yesterday at {clock}"));
         assert!(!when_text(now.to_unix() - 86400 * 40, &now).is_empty());
     }
 }

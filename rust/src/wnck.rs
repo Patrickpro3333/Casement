@@ -38,6 +38,7 @@ extern "C" {
     fn wnck_window_is_skip_tasklist(w: *mut WnckWindow) -> B;
     fn wnck_window_is_pinned(w: *mut WnckWindow) -> B;
     fn wnck_window_is_minimized(w: *mut WnckWindow) -> B;
+    fn wnck_window_get_actions(w: *mut WnckWindow) -> c_int;
     fn wnck_window_is_maximized(w: *mut WnckWindow) -> B;
     fn wnck_window_is_active(w: *mut WnckWindow) -> B;
     fn wnck_window_is_on_workspace(w: *mut WnckWindow, ws: *mut WnckWorkspace) -> B;
@@ -113,6 +114,7 @@ impl Window {
     pub fn is_skip_tasklist(&self) -> bool { unsafe { wnck_window_is_skip_tasklist(self.p()) != 0 } }
     pub fn is_pinned(&self) -> bool { unsafe { wnck_window_is_pinned(self.p()) != 0 } }
     pub fn is_minimized(&self) -> bool { unsafe { wnck_window_is_minimized(self.p()) != 0 } }
+    pub fn can_minimize(&self) -> bool { unsafe { wnck_window_get_actions(self.p()) & (1 << 12) != 0 } } // WNCK_WINDOW_ACTION_MINIMIZE
     pub fn is_maximized(&self) -> bool { unsafe { wnck_window_is_maximized(self.p()) != 0 } }
     pub fn is_active(&self) -> bool { unsafe { wnck_window_is_active(self.p()) != 0 } }
     pub fn is_on_workspace(&self, ws: &Workspace) -> bool { unsafe { wnck_window_is_on_workspace(self.p(), ws.as_ptr()) != 0 } }
