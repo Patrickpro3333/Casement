@@ -29,6 +29,12 @@ pub fn lxqt() -> bool {
     std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_uppercase().contains("LXQT")
 }
 
+/// xfwm4, XFCE's window manager, stacks notifications above everything but other notifications, full-screen windows
+/// included: there, Casement's popups join that layer (main) and its overlays don't ask for full screen.
+pub fn xfce() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_uppercase().contains("XFCE")
+}
+
 /// XFCE's session and power-settings commands as LXQt's, when running inside LXQt; others unchanged.
 pub fn session_command(args: &[&str], lxqt: bool) -> Vec<String> {
     if lxqt && args[0] == "xfce4-session-logout" {

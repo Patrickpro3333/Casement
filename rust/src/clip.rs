@@ -17,8 +17,20 @@ fn image_bytes(i: &Item) -> usize {
     match i { Item::Image(p) => p.rowstride().max(0) as usize * p.height().max(0) as usize, Item::Text(_) => 0 }
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub enum Item { Text(String), Image(Pixbuf) }
+
+/// Pictures by their pixels: xfsettingsd takes over the clipboard after every copy, so each one arrives twice.
+impl PartialEq for Item {
+    fn eq(&self, other: &Item) -> bool {
+        match (self, other) {
+            (Item::Text(a), Item::Text(b)) => a == b,
+            // SAFETY: only read, on the main thread, and nothing writes to a picture in the history
+            (Item::Image(a), Item::Image(b)) => a.width() == b.width() && a.height() == b.height() && unsafe { a.pixels() == b.pixels() },
+            _ => false,
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct State {
@@ -31,13 +43,13 @@ pub struct State {
 
 struct Ui { win: gtk::Window, list: gtk::Box, clear: gtk::Button, cards: RefCell<Vec<gtk::Button>> }
 
-/// Adds an item at the top; a text already in the list moves up instead of repeating.
+/// Adds an item at the top; one already in the list moves up instead of repeating.
 pub fn add_item(items: &mut Vec<Item>, item: Item) -> bool {
     if let Item::Text(t) = &item {
         if t.trim().is_empty() || t.len() > 1_000_000 { return false; }
-        items.retain(|i| *i != item);
     }
     if image_bytes(&item) > CLIP_IMAGE_BYTES { return false; }
+    items.retain(|i| *i != item);
     items.insert(0, item);
     items.truncate(CLIP_MAX);
     let mut total = 0;
@@ -57,6 +69,15 @@ fn request_targets(cb: &gtk::Clipboard, f: fn(&gtk::Clipboard, Vec<String>)) {
         f(&from_glib_none(cb), names);
     }
     unsafe { gtk::ffi::gtk_clipboard_request_targets(cb.to_glib_none().0, Some(done), f as glib::ffi::gpointer) }
+}
+
+/// A text's card, at most 3 rows high: its first 3 lines with one row each, or a single line over up to 3 rows.
+/// The second value is the rows per line, which is what gtk_label_set_lines counts.
+fn card_text(t: &str) -> (String, i32) {
+    let lines: Vec<&str> = t.trim().lines().filter(|l| !l.trim().is_empty()).collect();
+    let mut text: String = lines[..lines.len().min(3)].join("\n").replace('\t', "    ").chars().take(400).collect();
+    if lines.len() > 3 { text.push('…'); }
+    (text, if lines.len() > 1 { 1 } else { 3 })
 }
 
 fn clipboard() -> gtk::Clipboard { gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD) }
@@ -161,19 +182,21 @@ impl Qs {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             let content: gtk::Widget = match item {
                 Item::Text(t) => {
-                    let text: String = t.trim().replace('\t', "    ").chars().take(400).collect();
-                    let l = gtk::Label::new(Some(&text));
+                    let (text, rows) = card_text(t);
+                    let l = gtk::Label::new(None);
+                    // a long link must not seem to have a hyphen where it wraps
+                    l.set_markup(&format!("<span insert_hyphens='false'>{}</span>", glib::markup_escape_text(&text)));
                     l.set_xalign(0.0);
                     l.set_yalign(0.0);
                     l.set_line_wrap(true);
                     l.set_line_wrap_mode(gtk::pango::WrapMode::WordChar); // at words, or anywhere for long words
-                    l.set_lines(3);
+                    l.set_lines(rows);
                     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
                     l.set_max_width_chars(34);
                     l.upcast()
                 }
                 Item::Image(pb) => {
-                    let k = (280.0 / pb.width() as f64).min(110.0 / pb.height() as f64).min(1.0);
+                    let k = (276.0 / pb.width() as f64).min(110.0 / pb.height() as f64).min(1.0);
                     let img = gtk::Image::from_pixbuf(pb.scale_simple(((pb.width() as f64 * k) as i32).max(1),
                                                                       ((pb.height() as f64 * k) as i32).max(1), InterpType::Bilinear).as_ref());
                     img.set_halign(gtk::Align::Start);
@@ -201,7 +224,7 @@ impl Qs {
         if let Some(u) = self.cb.win.borrow().as_ref() {
             for (i, c) in u.cards.borrow().iter().enumerate() {
                 let ctx = c.style_context();
-                if i == self.cb.index.get() { ctx.add_class("cb-selected") } else { ctx.remove_class("cb-selected") }
+                if i == self.cb.index.get() { ctx.add_class("cb-selected"); crate::windows::keep_in_view(c) } else { ctx.remove_class("cb-selected") }
             }
         }
     }
@@ -259,13 +282,25 @@ mod tests {
         assert_eq!(v.len(), CLIP_MAX);
     }
     #[test]
+    fn cards_show_three_rows() {
+        assert_eq!(card_text(" one long line "), ("one long line".into(), 3));
+        assert_eq!(card_text("a\r\n\n\tb"), ("a\n    b".into(), 1));
+        assert_eq!(card_text("1\n2\n3\n4"), ("1\n2\n3…".into(), 1));
+    }
+    #[test]
     fn pictures_stay_within_their_budget() {
-        let pic = |side| Item::Image(Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, true, 8, side, side).unwrap());
+        let pic = |side, colour| {
+            let pb = Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, true, 8, side, side).unwrap();
+            pb.fill(colour);
+            Item::Image(pb)
+        };
         let mut v = vec![Item::Text("kept".into())];
-        for _ in 0..10 { assert!(add_item(&mut v, pic(1500))); }             // 9 MB each: only the newest 7 fit in 64 MB
+        for c in 0..10 { assert!(add_item(&mut v, pic(1500, c))); }          // 9 MB each: only the newest 7 fit in 64 MB
         let n = v.iter().filter(|i| matches!(i, Item::Image(_))).count();
         assert!(n == 7 && v.len() == 8 && v.iter().map(image_bytes).sum::<usize>() <= CLIP_IMAGE_BYTES, "{n} pictures");
-        assert!(!add_item(&mut v, pic(5000)));                                // 100 MB: not kept
+        assert!(!add_item(&mut v, pic(5000, 0)));                            // 100 MB: not kept
         assert!(v.contains(&Item::Text("kept".into())));
+        add_item(&mut v, pic(1500, 9));                                       // the same picture again: no second card
+        assert_eq!(v.len(), 8);
     }
 }

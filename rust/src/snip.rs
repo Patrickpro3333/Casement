@@ -127,7 +127,7 @@ impl Qs {
         win.set_keep_above(true);
         win.move_(0, 0);
         win.set_default_size(shot.width(), shot.height());
-        win.fullscreen();
+        if !crate::sys::xfce() { win.fullscreen(); }
         let area = gtk::DrawingArea::new();
         area.add_events(gdk::EventMask::BUTTON_PRESS_MASK | gdk::EventMask::BUTTON_RELEASE_MASK | gdk::EventMask::POINTER_MOTION_MASK);
         area.connect_draw(|_, cr| { qs().on_snip_draw(cr); glib::Propagation::Proceed });

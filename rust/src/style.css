@@ -211,6 +211,9 @@ menu, .menu, .context-menu, menuitem { border-radius: 0; }
   background-color: rgba(255, 255, 255, 0.08); border-color: transparent;
 }
 .sm-tile:focus, .sm-row:focus, .sm-rec:focus { border-color: rgba(255, 255, 255, 0.55); }
+/* the rest show where the keyboard is with an outline: GTK draws it only while the keyboard is in use */
+.sm-pill, .sm-user, .sm-power, .sr-act, .sr-initial, .ovf-btn, .tv-card, .tv-close, .tv-desk, .so-item, .so-cancel, .so-power,
+.so-menu button { outline: 1px solid rgba(255, 255, 255, 0.55); outline-offset: -1px; -gtk-outline-radius: 5px; }
 .sm-tile-label { font-size: 9pt; }
 .sm-sub { font-size: 8pt; color: rgba(255, 255, 255, 0.62); }
 .ovf-window { background-color: rgba(32, 32, 32, 0.95); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; padding: 4px; }
