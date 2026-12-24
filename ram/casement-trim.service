@@ -5,9 +5,11 @@ PartOf=user@1000.service
 [Service]
 # Much of what programs load at start is never touched again. This moves it to zswap (compressed in RAM, then the swap
 # file) once, when the desktop has settled; anything needed again comes back by itself. Once, so a game is never slowed.
-# Only the system's services and the desktop session: asked for the whole user, the kernel takes it from the biggest app.
+# Only the system's services, the desktop session and its helpers (x*: Xfce's and xdg's): asked for the whole user, the
+# kernel takes it from the biggest app.
 # "max" takes programs' own memory and leaves cached files alone. A write fails when less was found than asked: fine.
-ExecStart=/bin/sh -c 'sleep 180; cd /sys/fs/cgroup; u=user.slice/user-1000.slice; for g in system.slice $$u/session-*.scope $$u/user@1000.service/session.slice; do echo "400M swappiness=max" > $$g/memory.reclaim; done; true'
+# drop_caches 2 then makes the kernel close the gaps in the compressed memory, a third of it, and drop unused file names.
+ExecStart=/bin/sh -c 'sleep 180; cd /sys/fs/cgroup; u=user.slice/user-1000.slice; for g in system.slice $$u/session-*.scope $$u/user@1000.service/session.slice $$u/user@1000.service/app.slice/x*.service; do echo "400M swappiness=max" > $$g/memory.reclaim; done; echo 2 > /proc/sys/vm/drop_caches; true'
 
 [Install]
 WantedBy=user@1000.service
