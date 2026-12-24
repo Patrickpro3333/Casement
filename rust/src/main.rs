@@ -245,9 +245,11 @@ impl Qs {
 /// Keep the Windows order (network, then volume) in the XFCE tray, the network icon right before the volume one. nm-applet renames its tray entry
 /// when the signal changes, and a new name is appended after ours, so move network entries back in front.
 /// nm-applet's tray titles per state (its legacy icon; as a StatusNotifier icon, Ubuntu's build, it is "nm-applet"): "Wi-Fi network connection …", "Wired network …", "No network connection", "Networking disabled", and "Wireless …"/"Mobile broadband …" on older versions.
+/// While connecting: "Preparing …", "Configuring …", "Requesting a Wi-Fi network address for …", "User authentication required for …".
 fn is_network_name(name: &str) -> bool {
     let l = name.to_lowercase();
-    ["wi-fi", "wifi", "wireless", "wired", "ethernet", "network", "no network", "mobile", "broadband", "vpn"].iter().any(|p| l.starts_with(p))
+    ["wi-fi", "wifi", "wireless", "wired", "ethernet", "network", "no network", "mobile", "broadband", "vpn",
+     "preparing", "configuring", "requesting", "user authentication", "starting vpn"].iter().any(|p| l.starts_with(p))
 }
 
 /// Casement's own tray icons and the network one stay beside the clock, like Windows' system icons, never behind the
@@ -323,7 +325,9 @@ mod tests {
     #[test]
     fn network_tray_titles_are_recognised() {
         for n in ["Wi-Fi network connection 'Home'", "Wired network connection", "No network connection", "Networking disabled",
-                  "Wireless network connection", "Mobile broadband connection", "VPN connection"] {
+                  "Wireless network connection", "Mobile broadband connection", "VPN connection",
+                  "Preparing Wi-Fi network connection “Home”…", "Configuring ethernet network connection “Home”…",
+                  "requesting an ethernet network address for “Home”…", "User authentication required for network connection “Home”…"] {
             assert!(is_network_name(n), "{n}");
         }
         for n in ["volume", "clipboard", "win11-quick-settings", "Bluetooth"] { assert!(!is_network_name(n), "{n}"); }
