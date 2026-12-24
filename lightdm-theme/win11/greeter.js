@@ -39,6 +39,7 @@
   let waited = 0;         // ms spent waiting for the LightDM connection
   let gaveUp = false;     // reloads did not help; told the user, still watching
   let chosen = null;      // desktop picked in the corner menu; null: the user's own
+  let wakeKey = null;     // the key that lifted the lock screen, while it is held down
 
   // ---------- safety ----------
   function log(e) {
@@ -295,17 +296,12 @@
     armIdle();
   });
 
-  const lift = safe(function (firstChar) {
+  const lift = safe(function () {
     if (state !== "lock") return;
     $("lock").classList.add("up");
     $("bgblur").classList.add("show");
     $("signin").classList.add("show");
     backToPassword();
-    if (firstChar) {
-      const box = nameBoxShown() ? $("uname") : $("pw");
-      box.value = firstChar;
-      updateGo();
-    }
   });
 
   const drop = safe(function () {
@@ -420,10 +416,10 @@
   function wire() {
     document.addEventListener("keydown", safe((e) => {
       armIdle();
-      if (state === "lock") {
+      if (state === "lock" || e.code === wakeKey) {   // that key only wakes the screen: it is never typed, as in Windows
         e.preventDefault();
-        const printable = e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey;
-        lift(printable ? e.key : null);
+        if (state === "lock") wakeKey = e.code;
+        lift();
         return;
       }
       if (e.key === "Escape") {
@@ -436,6 +432,7 @@
         backToPassword();
       }
     }));
+    document.addEventListener("keyup", () => { wakeKey = null; });
     $("lock").addEventListener("mousedown", () => lift());
     $("lock").addEventListener("wheel", () => lift());
     document.addEventListener("mousemove", () => { if (state !== "lock") armIdle(); });
