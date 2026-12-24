@@ -136,7 +136,7 @@
 .so-status { font-size: 18pt; color: #ffffff; }
 .at-window { background-color: transparent; }
 .at-panel {
-  background-color: rgba(32, 32, 32, 0.86); border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #202020; border: 1px solid #323232;
   border-radius: 8px; padding: 12px;
 }
 .at-window scrolledwindow, .at-window viewport { background-color: transparent; padding: 0; border: none; }
