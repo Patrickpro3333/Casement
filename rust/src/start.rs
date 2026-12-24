@@ -409,7 +409,10 @@ impl Qs {
         }
         let out = sys::run(&["xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-21/favorites"]);
         let mut pins: Vec<String> = out.lines().map(str::trim).filter(|l| l.ends_with(".desktop")).map(str::to_string).collect();
-        if pins.is_empty() { pins = DEFAULT_PINS.map(str::to_string).to_vec(); }
+        if pins.is_empty() {
+            pins = DEFAULT_PINS.map(str::to_string).to_vec();
+            if sys::lxqt() { pins[3] = "lxqt-config.desktop".into(); } // LXQt's own Settings
+        }
         save_pins(&pins);
         pins
     }
