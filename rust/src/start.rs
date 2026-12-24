@@ -2,7 +2,7 @@
 
 use crate::apps::{self, app_info};
 use crate::flyout::{css, workarea};
-use crate::{motion, qs, sys, Qs};
+use crate::{motion, qs, sys, tray::taskbar_box, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -121,6 +121,7 @@ impl Qs {
     pub fn close_start(&self) {
         if let Some(u) = self.st.ui().filter(|u| motion::shown(&u.win)) {
             motion::close(&u.win, |w| w.hide());
+            taskbar_box(if self.st.search_mode.get() { "launcher-22" } else { "launcher-32" }, false);
             self.st.closed_at.set(Some(Instant::now()));
             self.st.closed_search.set(self.st.search_mode.get());
         }
@@ -147,6 +148,8 @@ impl Qs {
         if self.st.ui().is_none() { self.prebuild_start(); }
         let Some(u) = self.st.ui() else { return };
         self.st.search_mode.set(search);
+        taskbar_box("launcher-32", !search);
+        taskbar_box("launcher-22", search);
         u.search.set_text("");
         if search { u.search.style_context().add_class("sr-search") } else { u.search.style_context().remove_class("sr-search") }
         u.bar.set_visible(!search);

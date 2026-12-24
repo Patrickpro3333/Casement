@@ -3,7 +3,7 @@
 
 use crate::flyout::{css, rgba_window, workarea, workarea_at};
 use crate::wnck::{self, Screen, Window};
-use crate::{motion, qs, sys, x, Qs};
+use crate::{motion, qs, sys, tray::taskbar_box, x, Qs};
 use gtk::gdk_pixbuf::InterpType;
 use gtk::{gdk, glib, prelude::*};
 use std::cell::{Cell, RefCell};
@@ -177,10 +177,14 @@ impl Qs {
     }
 
     fn close_taskview(&self) {
-        if let Some(w) = self.wn.taskview.borrow_mut().take() { motion::close(&w, |w| unsafe { w.destroy() }) }
+        if let Some(w) = self.wn.taskview.borrow_mut().take() {
+            taskbar_box("launcher-31", false);
+            motion::close(&w, |w| unsafe { w.destroy() });
+        }
     }
 
     fn show_taskview(&self) {
+        taskbar_box("launcher-31", true);
         let screen = Screen::get();
         screen.force_update();
         let active_ws = screen.active_workspace();

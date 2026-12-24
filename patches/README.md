@@ -18,7 +18,8 @@ The archives are on https://archive.xfce.org.
 Build it with `meson setup _build --prefix=/usr && ninja -C _build`. Then copy `_build/src/libdocklike.so` over
 `/usr/lib/xfce4/panel/plugins/libdocklike.so` (keep the original) and run `xfce4-panel -r`.
 
-**XFCE panel tray** (`plugins/systray`): the overflow arrow comes first, plus the spacing used by the
+**XFCE panel tray** (`plugins/systray`): the overflow arrow comes first, the Start, Search and Task View buttons keep
+their box while what they open is on screen (the tray runs inside the taskbar), plus the spacing used by the
 Windows-style tray. Build the panel as usual and replace only `libsystray.so` in the same plugins folder.
 
 Rebuild after these packages update.
