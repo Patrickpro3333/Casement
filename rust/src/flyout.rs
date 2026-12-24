@@ -1,7 +1,7 @@
 //! The volume flyout (which is also the battery & brightness flyout), the volume indicator, power
 //! modes, and the sound server watch.
 
-use crate::{audio, motion, power, qs, sys, Qs};
+use crate::{audio, motion, power, qs, sys, x, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::time::{Duration, Instant};
 
@@ -108,7 +108,7 @@ impl Qs {
         win.set_title("Quick settings");
         rgba_window(&win);
         set_class(&win, "qs-window", true);
-        win.connect_focus_out_event(|_, _| { qs().hide_flyout(); glib::Propagation::Proceed });
+        win.connect_focus_out_event(|_, _| { if !x::media_key_held() { qs().hide_flyout(); } glib::Propagation::Proceed });
         win.connect_key_press_event(|_, e| {
             if e.keyval() == gdk::keys::constants::Escape { qs().hide_flyout(); }
             glib::Propagation::Proceed

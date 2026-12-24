@@ -192,7 +192,7 @@ Your old settings are saved first, and removing Casement puts them back.
   - Power mode buttons;
   - a switch to hide the battery from the taskbar.
 - Window switching:
-  - Alt+Tab with live window previews, including minimized windows.
+  - Alt+Tab with live window previews, including minimized windows, and an X on each to close it.
   - Task View with virtual desktops.
 - Other tools:
   - Snipping tool.
