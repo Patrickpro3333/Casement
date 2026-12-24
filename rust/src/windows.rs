@@ -186,7 +186,6 @@ impl Qs {
         let fl = gtk::FlowBox::new();
         fl.set_selection_mode(gtk::SelectionMode::None);
         fl.set_homogeneous(true);
-        fl.set_max_children_per_line(4);
         fl.set_column_spacing(18);
         fl.set_row_spacing(18);
         fl.set_halign(gtk::Align::Center);
@@ -196,8 +195,10 @@ impl Qs {
         for w in &windows { fl.add(&self.taskview_card(w)); }
         if windows.is_empty() { fl.add(&css(gtk::Label::new(Some("No open windows on this desktop")), &["tv-empty"])); }
         // lay cards out in full rows (otherwise GTK sizes the window for one column and it grows past
-        // the screen), and scroll if there are many
-        fl.set_min_children_per_line(windows.len().clamp(1, 4) as u32);
+        // the screen), and scroll if there are many; no wider than the cards, or fewer than 4 sit off-centre
+        let per_line = windows.len().clamp(1, 4) as u32;
+        fl.set_max_children_per_line(per_line);
+        fl.set_min_children_per_line(per_line);
         unfocus_children(&fl);
         let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
