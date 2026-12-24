@@ -26,8 +26,8 @@ pub struct State {
 struct Signout { win: gtk::Window, list: gtk::Box, cancel: gtk::Button, corner: gtk::Box, menu: gtk::Box,
                  status: gtk::Box, status_label: gtk::Label }
 pub struct Card { pub button: gtk::Button, live: Option<(Window, gtk::Image, i32, i32)> }
-struct AltTab { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
-                grab_tries: Cell<u32>, live_next: Cell<usize>, per_row: usize }
+struct AltTab { win: gtk::Window, rows: gtk::Box, windows: Vec<Window>, cards: Vec<Card>, index: Cell<usize>,
+                grab_tries: Cell<u32>, live_next: Cell<usize>, width: i32, per_row: usize }
 struct SnapAssist { win: gtk::Window, windows: Vec<Window>, cards: Vec<Card>, side: &'static str, area: Rect, index: Cell<usize> }
 
 const AT_THUMB_H: i32 = 225; // Alt+Tab thumbnail height in pixels (at most: smaller when more cards share a row)
@@ -141,6 +141,16 @@ pub fn raise_in(card: &gtk::Button, inner: &gtk::Button) {
     card.connect_map(move |_| if let Some(w) = inner.event_window() { w.raise(); });
 }
 
+/// The X on a window's card. The card goes once the window has closed: the app may ask to save first.
+fn close_button(card: &gtk::Button, w: &Window) -> gtk::Button {
+    let close = css(gtk::Button::new(), &["tv-close"]);
+    close.add(&gtk::Image::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu));
+    let w = w.clone();
+    close.connect_clicked(move |_| w.close(qs().xtime()));
+    raise_in(card, &close);
+    close
+}
+
 /// A list longer than its window scrolls: brings the card chosen with the keyboard into view.
 pub fn keep_in_view(card: &gtk::Button) {
     let Some(view) = card.ancestor(gtk::Viewport::static_type()).and_then(|v| v.downcast::<gtk::Viewport>().ok()) else { return };
@@ -213,7 +223,7 @@ impl Qs {
             glib::Propagation::Proceed
         });
         win.connect_button_press_event(|_, _| { qs().close_taskview(); glib::Propagation::Stop }); // empty space
-        win.connect_focus_out_event(|_, _| { qs().close_taskview(); glib::Propagation::Stop });
+        win.connect_focus_out_event(|_, _| { if !x::media_key_held() { qs().close_taskview(); } glib::Propagation::Stop });
 
         let outer = gtk::Box::new(gtk::Orientation::Vertical, 24);
         outer.set_margin_top(48);
@@ -274,14 +284,9 @@ impl Qs {
         title.set_xalign(0.0);
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_max_width_chars(28);
-        let close = css(gtk::Button::new(), &["tv-close"]);
-        close.add(&gtk::Image::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu));
-        let wc = w.clone();
-        close.connect_clicked(move |_| wc.close(qs().xtime())); // its card goes once it has closed: the app may ask to save first
-        raise_in(&card, &close);
         head.pack_start(&gtk::Image::from_pixbuf(w.mini_icon().as_ref()), false, false, 0);
         head.pack_start(&title, true, true, 0);
-        head.pack_end(&close, false, false, 0);
+        head.pack_end(&close_button(&card, w), false, false, 0);
         bx.pack_start(&head, false, false, 0);
         let thumb = x::window_thumbnail(w.xid(), 300, 190, w.is_minimized())
             .or_else(|| w.icon().and_then(|b| b.scale_simple(96, 96, InterpType::Bilinear)));
@@ -459,20 +464,10 @@ impl Qs {
         });
         let d = gdk::Display::default().unwrap();
         let mon = d.primary_monitor().or_else(|| d.monitor(0)).map_or(gdk::Rectangle::new(0, 0, 1280, 1024), |m| m.geometry());
-        // every window its own card, side by side; up to AT_PER_ROW in one row (sized to fit across the screen),
-        // more windows continue on the next rows; rows taller than the screen scroll, keeping the selection in view
+        // rows taller than the screen scroll, keeping the selection in view
         let width = (mon.width() as f64 * 0.92) as i32 - 30;
-        let (per_row, th) = alttab_layout(wins.len(), width);
         let rows = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        let cards: Vec<Card> = wins.iter().enumerate().map(|(i, w)| {
-            if i % per_row == 0 { rows.pack_start(&gtk::Box::new(gtk::Orientation::Horizontal, 6), false, false, 0); }
-            let c = self.alttab_card(w, th);
-            c.button.connect_clicked(move |_| { let q = qs(); q.alttab_set(i); q.alttab_commit(); });
-            if let Some(row) = rows.children().last().and_then(|r| r.downcast_ref::<gtk::Box>().cloned()) {
-                row.pack_start(&c.button, false, false, 0);
-            }
-            c
-        }).collect();
+        let (per_row, cards) = self.alttab_cards(&rows, &wins, width);
         let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::External);
         scroll.set_propagate_natural_width(true);
@@ -485,16 +480,50 @@ impl Qs {
         win.add(&panel);
         set_selected(&cards, index);
         win.show_all(); // no fade: it would show what is behind the frame
-        *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), windows: wins, cards, index: Cell::new(index),
-                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), per_row });
-        glib::idle_add_local_once(|| qs().alttab_move(0)); // once laid out: scroll the selected card into view (Tab may have moved it already)
+        *self.wn.alttab.borrow_mut() = Some(AltTab { win: win.clone(), rows, windows: wins, cards, index: Cell::new(index),
+                                                     grab_tries: Cell::new(0), live_next: Cell::new(0), width, per_row });
         glib::timeout_add_local(Duration::from_millis(15), || qs().alttab_grab());
         let w = win.clone();
         glib::timeout_add_local(Duration::from_millis(50), move || qs().alttab_live(&w));
     }
 
+    /// Every window its own card, side by side; up to AT_PER_ROW in one row (sized to fit across the screen), more
+    /// windows continue on the next rows.
+    fn alttab_cards(&self, rows: &gtk::Box, wins: &[Window], width: i32) -> (usize, Vec<Card>) {
+        let (per_row, th) = alttab_layout(wins.len(), width);
+        let cards = wins.iter().enumerate().map(|(i, w)| {
+            if i % per_row == 0 { rows.pack_start(&gtk::Box::new(gtk::Orientation::Horizontal, 6), false, false, 0); }
+            let c = self.alttab_card(w, th, true);
+            c.button.connect_clicked(move |_| { let q = qs(); q.alttab_set(i); q.alttab_commit(); });
+            if let Some(row) = rows.children().last().and_then(|r| r.downcast_ref::<gtk::Box>().cloned()) {
+                row.pack_start(&c.button, false, false, 0);
+            }
+            c
+        }).collect();
+        glib::idle_add_local_once(|| qs().alttab_move(0)); // once laid out: scroll the selected card into view (Tab may have moved it already)
+        (per_row, cards)
+    }
+
+    /// A window closed: lay out the others again. The selection stays on its window, or goes to the one after it.
+    fn alttab_refill(&self) {
+        let mut at = self.wn.alttab.borrow_mut();
+        let Some(a) = at.as_mut() else { return };
+        let (open, n) = (Screen::get().windows(), a.windows.len());
+        let i = a.windows[..a.index.get()].iter().filter(|w| open.contains(w)).count();
+        a.windows.retain(|w| open.contains(w));
+        if a.windows.len() == n { return; }
+        if a.windows.is_empty() { drop(at); return self.alttab_close(); }
+        for r in a.rows.children() { unsafe { r.destroy() } }
+        (a.per_row, a.cards) = self.alttab_cards(&a.rows, &a.windows, a.width);
+        a.index.set(i.min(a.windows.len() - 1));
+        set_selected(&a.cards, a.index.get());
+        a.rows.show_all();
+        let (_, nat) = a.win.preferred_size();
+        a.win.resize(nat.width, nat.height); // a shown window keeps its old size otherwise
+    }
+
     /// A window's card: title and icon over its picture; th is the picture's height.
-    pub fn alttab_card(&self, w: &Window, th: i32) -> Card {
+    pub fn alttab_card(&self, w: &Window, th: i32, close: bool) -> Card {
         let card = css(gtk::Button::new(), &["at-card"]);
         card.set_can_focus(false);
         let bx = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -505,6 +534,7 @@ impl Qs {
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_max_width_chars(26);
         head.pack_start(&title, true, true, 0);
+        if close { head.pack_end(&close_button(&card, w), false, false, 0); }
         bx.pack_start(&head, false, false, 0);
         let (_, _, gw, gh) = w.client_geometry();
         let tw = if gh > 0 { (th * 29 / 15).min((th as f64 * gw as f64 / gh as f64) as i32).max(th * 11 / 15) }
@@ -542,6 +572,9 @@ impl Qs {
         if let Some(gw) = gdkwin.filter(|g| g.is_viewable()) {
             let seat = gdk::Display::default().unwrap().default_seat().unwrap();
             if seat.grab(&gw, gdk::SeatCapabilities::KEYBOARD, false, None, None, None) == gdk::GrabStatus::Success {
+                // the mouse too, or the window manager takes every click while Alt is down (Alt+drag moves windows);
+                // not a must: a game may hold it
+                let _ = seat.grab(&gw, gdk::SeatCapabilities::ALL_POINTING, true, None, None, None);
                 if !Self::alt_held() { self.alttab_commit(); } // Alt let go before we could see it
                 return glib::ControlFlow::Break;
             }
@@ -613,9 +646,10 @@ impl Qs {
         screen.connect_window("window-opened", track);
         screen.connect_window("window-closed", |w| {
             x::forget_picture(w.xid());
-            if !is_task(w, false) { return; }
+            if !is_task(w, true) { return; }
             glib::idle_add_local_once(|| {
                 let q = qs();
+                q.alttab_refill();
                 let cards = q.wn.taskview.borrow().as_ref().map(|t| t.1.clone());
                 if let Some(fl) = cards { q.fill_taskview(&fl); }
             });
@@ -682,7 +716,7 @@ impl Qs {
         fl.set_halign(gtk::Align::Center);
         fl.set_valign(gtk::Align::Center);
         let cards: Vec<Card> = others.iter().enumerate().map(|(i, w)| {
-            let c = self.alttab_card(w, 150);
+            let c = self.alttab_card(w, 150, false);
             c.button.connect_clicked(move |_| qs().on_snap_assist_pick(i));
             fl.add(&c.button);
             c
@@ -695,7 +729,7 @@ impl Qs {
         win.add_events(gdk::EventMask::BUTTON_PRESS_MASK);
         win.connect_button_press_event(|_, _| { qs().close_snap_assist(); glib::Propagation::Stop });
         win.connect_key_press_event(|_, e| { qs().on_snap_assist_key(e); glib::Propagation::Stop });
-        win.connect_focus_out_event(|_, _| { qs().close_snap_assist(); glib::Propagation::Proceed });
+        win.connect_focus_out_event(|_, _| { if !x::media_key_held() { qs().close_snap_assist(); } glib::Propagation::Proceed });
         set_selected(&cards, 0);
         motion::open(&win, None);
         win.show_all();

@@ -2,7 +2,7 @@
 
 use crate::apps::{self, app_info};
 use crate::flyout::{css, workarea};
-use crate::{motion, qs, sys, tray::taskbar_box, Qs};
+use crate::{motion, qs, sys, tray::taskbar_box, x, Qs};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -649,7 +649,7 @@ impl Qs {
 
     fn start_focus_check(&self) {
         if let Some(u) = self.st.ui() {
-            if motion::shown(&u.win) && !self.st.menu_open.get() && !u.win.is_active() { self.close_start(); }
+            if motion::shown(&u.win) && !self.st.menu_open.get() && !u.win.is_active() && !x::media_key_held() { self.close_start(); }
         }
     }
 

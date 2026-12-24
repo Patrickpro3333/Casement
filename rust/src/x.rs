@@ -82,6 +82,22 @@ pub fn fake_keys(names: &[&str]) {
     }
 }
 
+/// A volume or brightness key is held down. Any shortcut takes the focus away until its key is released; for these keys
+/// the popups stay open, as in Windows.
+pub fn media_key_held() -> bool {
+    let d = dpy();
+    if d.is_null() { return false; }
+    unsafe {
+        let mut down = [0; 32];
+        xlib::XQueryKeymap(d, down.as_mut_ptr());
+        [c"XF86AudioRaiseVolume", c"XF86AudioLowerVolume", c"XF86AudioMute", c"XF86AudioMicMute",
+         c"XF86MonBrightnessUp", c"XF86MonBrightnessDown"].iter().any(|n| {
+            let c = xlib::XKeysymToKeycode(d, xlib::XStringToKeysym(n.as_ptr())) as usize;
+            c != 0 && down[c / 8] as u8 >> (c % 8) & 1 == 1
+        })
+    }
+}
+
 // xfwm4 throws a window's picture away when it is minimized. Naming the window's compositor pixmap
 // keeps the last one alive; while the window is shown, that pixmap is its live picture.
 

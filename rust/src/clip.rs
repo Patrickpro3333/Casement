@@ -149,7 +149,7 @@ impl Qs {
         bx.pack_start(&scroll, true, true, 0);
         win.add(&bx);
         win.connect_key_press_event(|_, e| { qs().on_clipboard_key(e); glib::Propagation::Stop });
-        win.connect_focus_out_event(|_, _| { qs().close_clipboard(); glib::Propagation::Proceed });
+        win.connect_focus_out_event(|_, _| { if !x::media_key_held() { qs().close_clipboard(); } glib::Propagation::Proceed });
         *self.cb.win.borrow_mut() = Some(Ui { win: win.clone(), list, clear, cards: RefCell::default() });
         self.cb.index.set(0);
         self.build_clipboard_list();

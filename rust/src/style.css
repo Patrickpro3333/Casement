@@ -147,6 +147,8 @@
 .at-card:hover { background-color: rgba(255, 255, 255, 0.06); }
 .at-card.at-selected { border-color: rgba(255, 255, 255, 0.92); background-color: rgba(255, 255, 255, 0.05); }
 .at-title { font-size: 10pt; color: #ffffff; }
+.at-card .tv-close { opacity: 0; } /* the X shows on the card under the pointer */
+.at-card:hover .tv-close, .at-card .tv-close:hover { opacity: 1; }
 .sa-window { background-color: rgba(24, 24, 24, 0.55); }
 .flash-window { background-color: rgba(0, 0, 0, 0.45); }
 .snip-bar {

@@ -2,7 +2,7 @@
 
 use crate::apps::panel_plugin;
 use crate::flyout::{css, workarea};
-use crate::{motion, qs, sys, Qs};
+use crate::{motion, qs, sys, x, Qs};
 use gtk::gdk_pixbuf::{Colorspace, InterpType, Pixbuf};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::cell::{Cell, RefCell};
@@ -192,7 +192,7 @@ impl Qs {
 
     fn ovf_focus_check(&self) {
         let close = self.tr.win.borrow().as_ref().is_some_and(|w| motion::shown(w) && !w.is_active()) && !self.tr.menu_open.get();
-        if close { self.close_overflow(); }
+        if close && !x::media_key_held() { self.close_overflow(); }
     }
 
     fn close_overflow(&self) {
