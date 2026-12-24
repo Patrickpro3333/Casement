@@ -96,7 +96,8 @@ impl Qs {
         let (px, py) = gdk::Display::default().and_then(|d| d.default_seat()).and_then(|s| s.pointer())
             .map(|p| { let (_, x, y) = p.position(); (x, y) }).unwrap_or((0, 0));
         let wa = workarea();
-        let pos = ((px - 180).min(wa.x() + wa.width() - 368).max(wa.x()), (py + 12).min(wa.y() + wa.height() - 468).max(wa.y()));
+        let pos = ((px - 180).min(wa.x() + wa.width() - 372).max(wa.x() + 12),
+                   (py + 12).min(wa.y() + wa.height() - 472).max(wa.y() + 12)); // 12 px from every screen edge
         win.move_(pos.0, pos.1);
         motion::open(&win, Some(pos));
         let bx = gtk::Box::new(gtk::Orientation::Vertical, 0);

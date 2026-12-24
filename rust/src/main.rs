@@ -294,6 +294,16 @@ fn main() -> glib::ExitCode {
     sys::tune_malloc();
     let app = gtk::Application::new(Some(APP_ID), gio::ApplicationFlags::HANDLES_COMMAND_LINE);
     app.connect_startup(Qs::startup);
+    // a popup opened over a notification comes up on top of it, as in Windows: xfwm4 keeps notifications in a layer of
+    // their own. After it shows, so it wins over the window's own hint; full-screen windows stay under notifications
+    if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.to_uppercase().contains("XFCE")) {
+        app.connect_window_added(|_, w| {
+            w.connect_map_event(|w, _| {
+                if let Some(g) = w.window() { g.set_type_hint(gdk::WindowTypeHint::Notification); }
+                glib::Propagation::Proceed
+            });
+        });
+    }
     app.connect_command_line(|_, cl| {
         let args: Vec<String> = cl.arguments().iter().skip(1).map(|a| a.to_string_lossy().to_string()).collect();
         qs().dispatch(&args);
