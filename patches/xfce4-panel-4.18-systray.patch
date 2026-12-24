@@ -21,7 +21,7 @@ index 7e79289..97ad369 100644
  }
  
  
-@@ -299,18 +304,77 @@ sn_plugin_button_set_arrow(SnPlugin *plugin)
+@@ -299,18 +304,105 @@ sn_plugin_button_set_arrow(SnPlugin *plugin)
  
  
  
@@ -61,6 +61,32 @@ index 7e79289..97ad369 100644
 +
 +
 +
++/* win11: Start, Search or Task View opened or closed: its button shows the box while it is open (gtk.css: .win11-open):
++ *   xfce4-panel --plugin-event=systray-N:launcher-32:bool:true */
++static gboolean
++sn_plugin_win11_box (XfcePanelPlugin *panel_plugin,
++                     const gchar *button,
++                     gboolean opened)
++{
++  GList *plugins = gtk_container_get_children (GTK_CONTAINER (gtk_widget_get_parent (GTK_WIDGET (panel_plugin))));
++  gboolean found = FALSE;
++
++  for (GList *l = plugins; l != NULL; l = l->next)
++    if (g_strcmp0 (gtk_widget_get_name (l->data), button) == 0)
++      {
++        GtkStyleContext *context = gtk_widget_get_style_context (l->data);
++        if (opened)
++          gtk_style_context_add_class (context, "win11-open");
++        else
++          gtk_style_context_remove_class (context, "win11-open");
++        found = TRUE;
++      }
++  g_list_free (plugins);
++  return found;
++}
++
++
++
 +/* win11: the pop-up tells the arrow when it opens or closes:
 + *   xfce4-panel --plugin-event=systray-N:overflow:bool:false */
 +static gboolean
@@ -70,8 +96,10 @@ index 7e79289..97ad369 100644
 +{
 +  SnPlugin *plugin = XFCE_SN_PLUGIN (panel_plugin);
 +
-+  if (g_strcmp0 (name, "overflow") != 0 || value == NULL || !G_VALUE_HOLDS_BOOLEAN (value))
++  if (value == NULL || !G_VALUE_HOLDS_BOOLEAN (value))
 +    return FALSE;
++  if (g_strcmp0 (name, "overflow") != 0)
++    return sn_plugin_win11_box (panel_plugin, name, g_value_get_boolean (value));
 +  plugin->win11_syncing = TRUE;
 +  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (plugin->button), g_value_get_boolean (value));
 +  plugin->win11_syncing = FALSE;
@@ -103,7 +131,7 @@ index 7e79289..97ad369 100644
    sn_plugin_button_set_arrow (plugin);
  }
  
-@@ -386,4 +450,8 @@ sn_plugin_construct (XfcePanelPlugin *panel_plugin)
+@@ -386,4 +478,8 @@ sn_plugin_construct (XfcePanelPlugin *panel_plugin)
    g_signal_connect (G_OBJECT(plugin->sn_box), "notify::has-hidden",
                      G_CALLBACK(snbox_has_hidden_cb), plugin);
    xfce_panel_plugin_add_action_widget(XFCE_PANEL_PLUGIN(plugin), plugin->button);

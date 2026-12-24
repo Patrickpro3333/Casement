@@ -71,7 +71,9 @@
   background-image: none;
   background-color: transparent;
 }
-#launcher-32 button:hover, #launcher-22 button:hover, #launcher-31 button:hover { background-color: rgba(255, 255, 255, 0.06); }
+/* under the mouse, and while its menu is open, however it was opened (our patched tray sets .win11-open) */
+#launcher-32 button:hover, #launcher-22 button:hover, #launcher-31 button:hover,
+#launcher-32.win11-open button, #launcher-22.win11-open button, #launcher-31.win11-open button { background-color: rgba(255, 255, 255, 0.06); }
 #launcher-32 button:active, #launcher-22 button:active, #launcher-31 button:active { background-color: rgba(255, 255, 255, 0.03); }
 
 /* Show desktop (far right): Windows 11 draws nothing here; after a moment of hovering a thin line appears with the tooltip */

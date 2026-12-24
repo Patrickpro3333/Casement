@@ -209,6 +209,16 @@ fn pointer() -> (i32, i32) {
         .map(|p| { let (_, x, y) = p.position(); (x, y) }).unwrap_or((0, 0))
 }
 
+/// The box on a taskbar button while what it opens is on screen (drawn by our patched tray; the numbers are fixed,
+/// see xfce-win11-panel): "launcher-32" Start, "launcher-22" Search, "launcher-31" Task View.
+pub fn taskbar_box(button: &str, opened: bool) {
+    if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+        bus.call(Some("org.xfce.Panel"), "/org/xfce/Panel", "org.xfce.Panel", "PluginEvent",
+                 Some(&("systray-25", button, opened.to_variant()).to_variant()), None, gio::DBusCallFlags::NO_AUTO_START, 2000,
+                 gio::Cancellable::NONE, |_| {});
+    }
+}
+
 /// Tells the tray arrow to show v (pop-up open) or ^ (closed).
 fn tray_arrow(opened: bool) {
     if let Some(n) = panel_plugin("systray") {
