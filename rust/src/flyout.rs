@@ -398,9 +398,8 @@ impl Qs {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             let icon = if name == current { "object-select-symbolic" } else { "audio-speakers-symbolic" };
             row.pack_start(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Button), false, false, 0);
-            let label = gtk::Label::new(Some(&desc));
-            label.set_xalign(0.0);
-            row.pack_start(&label, true, true, 0);
+            row.pack_start(&crate::start::label(&desc, 30), true, true, 0); // a long name must not widen the window
+            btn.set_tooltip_text(Some(&desc));
             btn.add(&row);
             btn.connect_clicked(move |_| {
                 sys::run(&["pactl", "set-default-sink", &name]);
