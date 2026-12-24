@@ -35,7 +35,8 @@ pub fn xfce() -> bool {
     std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_uppercase().contains("XFCE")
 }
 
-/// XFCE's session and power-settings commands as LXQt's, when running inside LXQt; others unchanged.
+/// XFCE's session, lock and settings commands as LXQt's, when running inside LXQt; others unchanged. (xflock4 only asks
+/// XFCE's session manager, which LXQt doesn't run, and most of XFCE's settings need its settings service.)
 pub fn session_command(args: &[&str], lxqt: bool) -> Vec<String> {
     if lxqt && args[0] == "xfce4-session-logout" {
         let leave = args[1..].iter().find_map(|a| match *a {
@@ -44,8 +45,11 @@ pub fn session_command(args: &[&str], lxqt: bool) -> Vec<String> {
         });
         return vec!["lxqt-leave".into(), leave.unwrap_or("--logout").into()];
     }
-    if lxqt && args[0] == "xfce4-power-manager-settings" {
-        return vec!["lxqt-config-powermanagement".into()];
+    match args[0] {
+        "xflock4" if lxqt => return vec!["lxqt-leave".into(), "--lockscreen".into()],
+        "xfce4-power-manager-settings" if lxqt => return vec!["lxqt-config-powermanagement".into()],
+        "xfce4-settings-manager" if lxqt => return vec!["lxqt-config".into()],
+        _ => {}
     }
     args.iter().map(|s| s.to_string()).collect()
 }
@@ -81,6 +85,9 @@ mod tests {
         assert_eq!(session_command(&["xfce4-session-logout", "--halt"], true), ["lxqt-leave", "--shutdown"]);
         assert_eq!(session_command(&["xfce4-session-logout"], true), ["lxqt-leave", "--logout"]);
         assert_eq!(session_command(&["xfce4-power-manager-settings"], true), ["lxqt-config-powermanagement"]);
+        assert_eq!(session_command(&["xflock4"], true), ["lxqt-leave", "--lockscreen"]);
+        assert_eq!(session_command(&["xfce4-settings-manager"], true), ["lxqt-config"]);
+        assert_eq!(session_command(&["xflock4"], false), ["xflock4"]);
         assert_eq!(session_command(&["xfce4-session-logout", "--halt"], false), ["xfce4-session-logout", "--halt"]);
     }
     #[test]

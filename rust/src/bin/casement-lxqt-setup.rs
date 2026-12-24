@@ -21,8 +21,9 @@ const SWITCHED_OFF: [(&str, &str); 4] = [("lxqt-panel", "LXQt Panel\nExec=lxqt-p
 const MADE: [&str; 1] = ["autostart/casement-taskbar.desktop"];
 const ACCENT: &str = "#4cc2ff"; // Windows 11 dark-mode accent
 
-// Casement's shortcuts, in LXQt's naming (modifiers in its order: Shift, Control, Alt, Meta = the Windows key)
-const SHORTCUTS: [(&str, &str); 26] = [
+// Casement's shortcuts, in LXQt's naming (modifiers in its order: Shift, Control, Alt, Meta = the Windows key): what
+// win11 is asked for, or another program
+const SHORTCUTS: [(&str, &str); 30] = [
     ("Super_L", "--start"), ("Meta+S", "--search"), ("Alt+F1", "--start"), ("Alt+Tab", "--alttab"),
     ("Shift+Alt+Tab", "--alttab --reverse"), ("Meta+Tab", "--taskview"), ("Meta+A", "--toggle"),
     ("Meta+V", "--clipboard"), ("Meta+X", "--quicklink"), ("Meta+Left", "--snap left"),
@@ -31,7 +32,8 @@ const SHORTCUTS: [(&str, &str); 26] = [
     ("Control+Meta+D", "--new-desktop"), ("Control+Meta+F4", "--close-desktop"), ("Shift+Meta+S", "--snip"),
     ("Print", "--snip"), ("Meta+Print", "--screenshot"), ("Control+Alt+Delete", "--logout"),
     ("XF86AudioRaiseVolume", "--volume up"), ("XF86AudioLowerVolume", "--volume down"),
-    ("XF86AudioMute", "--volume mute"), ("XF86AudioMicMute", "--mic-mute")];
+    ("XF86AudioMute", "--volume mute"), ("XF86AudioMicMute", "--mic-mute"),
+    ("Meta+E", "pcmanfm-qt"), ("Meta+I", "lxqt-config"), ("Meta+L", "lxqt-leave --lockscreen"), ("Meta+R", "lxqt-runner")];
 
 /// An INI file as Qt writes it: sections in order, keys keep their case; a repeated key or section merges.
 #[derive(Default)]
@@ -98,20 +100,18 @@ fn ini_or_default(p: &Path, name: &str) -> Ini {
 
 /// Casement's shortcuts merged into LXQt's list: its entries on Casement's keys off, ours from an earlier run replaced.
 fn shortcuts(c: &mut Ini, win11: &str, bin: &str) {
-    let ours = |c: &Ini, s: &str| c.get(s, "Exec").unwrap_or("").starts_with(bin);
+    let ours = |c: &Ini, s: &str| c.get(s, "Exec").unwrap_or("").starts_with(bin)
+        || c.get(s, "Comment").unwrap_or("").starts_with("Casement ");
     let keys: Vec<&str> = SHORTCUTS.iter().map(|(k, _)| *k).collect();
     let names: Vec<String> = c.0.iter().map(|(n, _)| n.clone()).collect();
     for s in &names {
         let key = s.rsplit_once('.').map_or(s.as_str(), |(k, _)| k).replace("%2B", "+");
         if keys.contains(&key.as_str()) && !ours(c, s) { c.put(s, &[("Enabled", "false")]); }
     }
-    let kept: Vec<_> = std::mem::take(&mut c.0).into_iter().filter(|(_, kv)| {
-        !kv.iter().any(|(k, v)| k == "Exec" && v.starts_with(bin))
-    }).collect();
-    c.0 = kept;
+    for s in names.iter().filter(|s| ours(c, s)).collect::<Vec<_>>() { c.0.retain(|(n, _)| n != s); }
     let n = 1 + c.0.iter().filter_map(|(s, _)| s.rsplit_once('.')?.1.parse::<u64>().ok()).max().unwrap_or(0);
     for (i, (key, args)) in SHORTCUTS.iter().enumerate() {
-        let exec = std::iter::once(win11).chain(args.split(' ')).collect::<Vec<_>>().join(", ");
+        let exec = args.starts_with("--").then_some(win11).into_iter().chain(args.split(' ')).collect::<Vec<_>>().join(", ");
         c.put(&format!("{}.{}", key.replace('+', "%2B"), n + i as u64),
               &[("Comment", &format!("Casement {args}")), ("Enabled", "true"), ("Exec", &exec)]);
     }
@@ -253,8 +253,10 @@ mod tests {
         shortcuts(&mut c, "/home/u/.local/bin/win11", "/home/u/.local/bin");
         assert_eq!(c.get("Meta%2BA.3", "Enabled"), Some("false"));        // LXQt's own on our key: off
         assert_eq!(c.get("Control%2BAlt%2BT.4", "Enabled"), None);        // others untouched
-        assert_eq!(c.0.iter().filter(|(_, kv)| kv.iter().any(|(k, _)| k == "Exec")).count(), 2 + 26); // ours replaced, not doubled
+        shortcuts(&mut c, "/home/u/.local/bin/win11", "/home/u/.local/bin");
+        assert_eq!(c.0.iter().filter(|(_, kv)| kv.iter().any(|(k, _)| k == "Exec")).count(), 2 + 30); // ours replaced, not doubled
         assert_eq!(c.get("Shift%2BAlt%2BTab.9", "Exec"), Some("/home/u/.local/bin/win11, --alttab, --reverse"));
+        assert_eq!(c.get("Meta%2BL.33", "Exec"), Some("lxqt-leave, --lockscreen"));
         assert!(c.text().starts_with("[General]\nwindow_manager=xfwm4\n\n"));
     }
 }
