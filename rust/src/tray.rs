@@ -119,6 +119,7 @@ impl Qs {
             if e.keyval() == gdk::keys::constants::Escape { qs().close_overflow(); return glib::Propagation::Stop; }
             glib::Propagation::Proceed
         });
+        win.connect_delete_event(|_, _| { qs().close_overflow(); glib::Propagation::Stop }); // Alt+F4
         let grid = gtk::Grid::new();
         let cols = items.len().min(5) as i32;
         let mut menus = vec![];

@@ -41,6 +41,7 @@ pub struct State {
     apps: RefCell<Option<Vec<gio::AppInfo>>>,
     all_built: Cell<bool>,
     best: RefCell<Option<Rc<dyn Fn()>>>,
+    searched: RefCell<String>, // what the results on screen are for
     menu: RefCell<Option<gtk::Menu>>,
     search_mode: Cell<bool>,   // the window shows Search's layout (Recent searches), not Start's
     closed_search: Cell<bool>, // the layout it had when it last closed
@@ -151,6 +152,7 @@ impl Qs {
         taskbar_box("launcher-32", !search);
         taskbar_box("launcher-22", search);
         u.search.set_text("");
+        self.on_start_search(&u.search);
         if search { u.search.style_context().add_class("sr-search") } else { u.search.style_context().remove_class("sr-search") }
         u.bar.set_visible(!search);
         self.start_view(self.home_view());
@@ -190,11 +192,12 @@ impl Qs {
 
         let search = css(gtk::SearchEntry::new(), &["sm-search"]);
         search.connect_search_changed(|e| qs().on_start_search(e));
-        search.connect_activate(|_| { let b = qs().st.best.borrow().clone(); if let Some(b) = b { b() } });
+        search.connect_activate(|e| { qs().on_start_search(e); let b = qs().st.best.borrow().clone(); if let Some(b) = b { b() } });
         search.connect_key_press_event(|_, e| {
             use gdk::keys::constants as k;
             if [k::Down, k::Tab].contains(&e.keyval()) {
                 let q = qs();
+                if let Some(u) = q.st.ui() { q.on_start_search(&u.search); }
                 if let Some(c) = q.st.ui().and_then(|u| u.stack.visible_child()) {
                     if c.child_focus(gtk::DirectionType::TabForward) { return glib::Propagation::Stop; }
                 }
@@ -557,9 +560,11 @@ impl Qs {
         self.st.all_built.set(true);
     }
 
+    /// GTK calls this once typing pauses for 0.15 s; Enter and the down arrow don't wait for that.
     fn on_start_search(&self, entry: &gtk::SearchEntry) {
         let Some(u) = self.st.ui() else { return };
         let text = entry.text().trim().to_string();
+        if self.st.searched.replace(text.clone()) == text { return; }
         if text.is_empty() {
             *self.st.best.borrow_mut() = None;
             if u.stack.visible_child_name().as_deref() == Some("search") { self.start_view(self.home_view()); }
@@ -618,7 +623,7 @@ impl Qs {
             bx.pack_start(&l, false, false, 0);
         }
         bx.show_all();
-        u.stack.set_visible_child_name("search");
+        self.start_view("search");
     }
 
     fn on_start_key(&self, e: &gdk::EventKey) -> glib::Propagation {
@@ -680,17 +685,23 @@ impl Qs {
         *self.st.menu.borrow_mut() = Some(menu);
     }
 
-    fn sm_launch(&self, info: &impl IsA<gio::AppInfo>) {
+    fn sm_launch(&self, info: &impl IsA<gio::AppInfo>) { self.sm_launch_with(info, &[]) }
+
+    /// What the app prints is thrown away: it would go into Casement's own log for as long as the app runs.
+    fn sm_launch_with(&self, info: &impl IsA<gio::AppInfo>, uris: &[&str]) {
         self.close_start();
         let ctx = gdk::Display::default().and_then(|d| d.app_launch_context());
         if let Some(c) = &ctx { c.set_timestamp(gtk::current_event_time()); }
-        let _ = info.launch(&[], ctx.as_ref());
+        let Some(app) = info.upcast_ref::<gio::AppInfo>().downcast_ref::<gio::DesktopAppInfo>() else { return };
+        let quiet = glib::SpawnFlags::SEARCH_PATH | glib::SpawnFlags::STDOUT_TO_DEV_NULL | glib::SpawnFlags::STDERR_TO_DEV_NULL;
+        let _ = app.launch_uris_as_manager(uris, ctx.as_ref(), quiet, None, None);
     }
 
     fn sm_open_uri(&self, uri: &str) {
-        self.close_start();
-        let ctx = gdk::Display::default().and_then(|d| d.app_launch_context());
-        let _ = gio::AppInfo::launch_default_for_uri(uri, ctx.as_ref());
+        match gio::File::for_uri(uri).query_default_handler(gio::Cancellable::NONE) {
+            Ok(app) => self.sm_launch_with(&app, &[uri]),
+            Err(_) => self.close_start(), // nothing opens this kind of file
+        }
     }
 }
 

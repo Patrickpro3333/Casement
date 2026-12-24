@@ -74,6 +74,7 @@ impl Qs {
         let shown = self.flyout.get().is_some_and(|f| f.win.is_visible()) && !self.closing.get();
         if shown && self.mode.get() == mode {
             self.hide_flyout();
+            self.hidden_at.set(None); // closed by this press itself: the next press may open it at once
         } else if shown || mode != self.mode.get()
             || self.hidden_at.get().map_or(true, |t| t.elapsed() > Duration::from_millis(350)) {
             self.show_flyout(mode);
@@ -112,7 +113,7 @@ impl Qs {
             if e.keyval() == gdk::keys::constants::Escape { qs().hide_flyout(); }
             glib::Propagation::Proceed
         });
-        win.connect_delete_event(|w, _| w.hide_on_delete());
+        win.connect_delete_event(|_, _| { qs().hide_flyout(); glib::Propagation::Stop });
 
         let card = css(gtk::Box::new(gtk::Orientation::Vertical, 0), &["qs-card"]);
         let body = css(gtk::Box::new(gtk::Orientation::Vertical, 0), &["qs-body"]);
@@ -309,6 +310,21 @@ impl Qs {
         }
     }
 
+    /// The brightness keys belong to the power manager: follow what it sets, so the slider and the button's tooltip stay right.
+    pub fn watch_brightness(&self) {
+        let Some((name, _)) = &self.backlight else { return };
+        let file = gio::File::for_path(format!("/sys/class/backlight/{name}/brightness"));
+        let Ok(watch) = file.monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE) else { return };
+        watch.connect_changed(|_, _, _, _| {
+            let q = qs();
+            // our own slider's writes arrive a little late: they would pull it back while it is dragged
+            if q.bright_set.get().is_some_and(|t| t.elapsed() < Duration::from_millis(1500)) { return; }
+            q.refresh_brightness();
+            q.update_power_button();
+        });
+        std::mem::forget(watch); // for as long as the app runs
+    }
+
     fn show_flyout(&self, mode: &'static str) {
         let f = self.flyout.get_or_init(|| self.build_flyout());
         self.mode.set(mode);
@@ -354,6 +370,7 @@ impl Qs {
         let b = scale.value().round() as i64;
         if let Some((_, pct)) = self.flyout.get().and_then(|f| f.bright.as_ref()) { pct.set_text(&b.to_string()); }
         if !self.updating.get() {
+            self.bright_set.set(Some(Instant::now()));
             if let Some(dev) = &self.backlight { power::set_brightness(dev, b); }
             self.update_power_button();
         }
@@ -405,7 +422,6 @@ impl Qs {
         if what == "mute" {
             audio::set_mute(!audio::muted());
         } else {
-            if audio::muted() { audio::set_mute(false); }
             audio::set_volume(audio::volume() + if what == "up" { audio::VOLUME_STEP } else { -audio::VOLUME_STEP });
         }
         self.refresh_audio();

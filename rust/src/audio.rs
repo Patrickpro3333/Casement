@@ -46,6 +46,7 @@ pub fn set_mute(mute: bool) {
 
 pub fn set_volume(v: i32) {
     let v = v.clamp(0, 100);
+    if muted() { set_mute(false); } // as in Windows, whether by key, slider or scrolling
     AUDIO.with_borrow_mut(|a| { a.v = Some(v); a.want = Some(v); });
     send_volume();
     TICK.with(|t| t.play()); // every volume control comes through here: keys, slider, tray scroll
